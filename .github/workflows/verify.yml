@@ -1,0 +1,286 @@
+name: quality-gates
+
+# PR 是提交门禁；主分支 push 是合并门禁；Nightly 按北京时间每天 02:00 跑完整验证。
+# Actions 的 cron 使用 UTC，18:00 UTC 等于次日 02:00 Asia/Shanghai。
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  repository_dispatch:
+    types: [business-repo-changed]
+  schedule:
+    - cron: '0 18 * * *'
+  workflow_dispatch:
+    inputs:
+      profile:
+        description: 手工执行的测试档位
+        type: choice
+        options: [pr, merge, nightly]
+        default: merge
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  pr:
+    name: PR gate
+    if: >-
+      github.event_name == 'pull_request' ||
+      (github.event_name == 'repository_dispatch' &&
+        (github.event.client_payload.profile == null ||
+         github.event.client_payload.profile == 'pr')) ||
+      (github.event_name == 'workflow_dispatch' && inputs.profile == 'pr')
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out orchestration repository
+        uses: actions/checkout@v4
+        with:
+          path: agent-model-workspace
+          fetch-depth: 0
+
+      - name: Check out business repositories
+        shell: pwsh
+        env:
+          CROSS_REPO_TOKEN: ${{ secrets.CROSS_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          $sourceRepository = [string]'${{ github.event.client_payload.repository }}'
+          $sourceRef = [string]'${{ github.event.client_payload.ref }}'
+          $repositories = @(
+            @{ Name = 'agent-platform'; Repository = 'RingoYonghao/agent-platform'; Ref = 'main' },
+            @{ Name = 'agent-cloud-mini'; Repository = 'RingoYonghao/agent-cloud-mini'; Ref = 'main' },
+            @{ Name = 'agent-hlw-web'; Repository = 'RingoYonghao/agent-hlw-web'; Ref = 'main' },
+            @{ Name = 'agent-miniapp'; Repository = 'RingoYonghao/agent-miniapp'; Ref = 'main' },
+            @{ Name = 'agent-ai-web'; Repository = 'RingoYonghao/agent-ai-web'; Ref = 'main' },
+            @{ Name = 'agent-sys-web'; Repository = 'RingoYonghao/agent-sys-web'; Ref = 'main' },
+            @{ Name = 'agent-mail-sender'; Repository = 'RingoYonghao/agent-mail-sender'; Ref = 'main' }
+          )
+          foreach ($repository in $repositories) {
+            $target = Join-Path $env:GITHUB_WORKSPACE $repository.Name
+            if (Test-Path -LiteralPath $target) {
+              Remove-Item -LiteralPath $target -Recurse -Force
+            }
+            $repositoryUrl = "https://x-access-token:$env:CROSS_REPO_TOKEN@github.com/$($repository.Repository).git"
+            if ($sourceRepository -eq $repository.Name -and -not [string]::IsNullOrWhiteSpace($sourceRef)) {
+              git clone --filter=blob:none --no-checkout $repositoryUrl $target
+              if ($LASTEXITCODE -ne 0) {
+                throw "Failed to clone $($repository.Repository)"
+              }
+              git -C $target fetch --depth 1 origin $sourceRef
+              if ($LASTEXITCODE -ne 0) {
+                throw "Failed to fetch $($repository.Repository)@$sourceRef"
+              }
+              git -C $target checkout --detach FETCH_HEAD
+            } else {
+              git clone `
+                --depth 1 `
+                --branch $repository.Ref `
+                $repositoryUrl `
+                $target
+            }
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to check out $($repository.Repository)@$($repository.Ref)"
+            }
+          }
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '12.11.2'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: |
+            agent-model-workspace/pnpm-lock.yaml
+            agent-hlw-web/pnpm-lock.yaml
+            agent-sys-web/pnpm-lock.yaml
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Install orchestration dependencies
+        working-directory: agent-model-workspace
+        run: pnpm install --frozen-lockfile
+
+      - name: Install PC dependencies
+        working-directory: agent-hlw-web
+        run: pnpm install --frozen-lockfile
+
+      - name: Install miniapp dependencies
+        working-directory: agent-miniapp
+        run: npm ci
+
+      - name: Self-check test framework
+        shell: pwsh
+        working-directory: agent-model-workspace
+        run: pwsh -NoProfile -File scripts/quality/test-framework-check.ps1
+
+      - name: Run PR gate
+        shell: pwsh
+        working-directory: agent-model-workspace
+        env:
+          AGENT_MAVEN_CMD: mvn.cmd
+        run: pnpm test:pr
+
+      - name: Upload test evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-pr-${{ github.run_id }}
+          path: |
+            agent-model-workspace/artifacts/test-runs/
+            agent-model-workspace/artifacts/test-framework/
+            agent-model-workspace/artifacts/test-coverage/
+            agent-model-workspace/artifacts/test-impact/
+            agent-model-workspace/artifacts/test-inventory/
+          if-no-files-found: warn
+
+  full:
+    name: >-
+      ${{
+        github.event_name == 'schedule' ||
+        (github.event_name == 'repository_dispatch' &&
+          github.event.client_payload.profile == 'nightly') ||
+        (github.event_name == 'workflow_dispatch' && inputs.profile == 'nightly')
+          && 'Nightly gate'
+        || 'Merge gate'
+      }}
+    if: >-
+      (github.event_name == 'push') ||
+      github.event_name == 'schedule' ||
+      (github.event_name == 'repository_dispatch' &&
+        github.event.client_payload.profile != null &&
+        github.event.client_payload.profile != 'pr') ||
+      (github.event_name == 'workflow_dispatch' && inputs.profile != 'pr')
+    runs-on: [self-hosted, Windows, X64, agent-model]
+    timeout-minutes: 120
+    steps:
+      - name: Check out orchestration repository
+        uses: actions/checkout@v4
+        with:
+          path: agent-model-workspace
+          fetch-depth: 0
+
+      - name: Check out business repositories
+        shell: pwsh
+        env:
+          CROSS_REPO_TOKEN: ${{ secrets.CROSS_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          $sourceRepository = [string]'${{ github.event.client_payload.repository }}'
+          $sourceRef = [string]'${{ github.event.client_payload.ref }}'
+          $repositories = @(
+            @{ Name = 'agent-platform'; Repository = 'RingoYonghao/agent-platform'; Ref = 'main' },
+            @{ Name = 'agent-cloud-mini'; Repository = 'RingoYonghao/agent-cloud-mini'; Ref = 'main' },
+            @{ Name = 'agent-hlw-web'; Repository = 'RingoYonghao/agent-hlw-web'; Ref = 'main' },
+            @{ Name = 'agent-miniapp'; Repository = 'RingoYonghao/agent-miniapp'; Ref = 'main' },
+            @{ Name = 'agent-ai-web'; Repository = 'RingoYonghao/agent-ai-web'; Ref = 'main' },
+            @{ Name = 'agent-sys-web'; Repository = 'RingoYonghao/agent-sys-web'; Ref = 'main' },
+            @{ Name = 'agent-mail-sender'; Repository = 'RingoYonghao/agent-mail-sender'; Ref = 'main' }
+          )
+          foreach ($repository in $repositories) {
+            $target = Join-Path $env:GITHUB_WORKSPACE $repository.Name
+            if (Test-Path -LiteralPath $target) {
+              Remove-Item -LiteralPath $target -Recurse -Force
+            }
+            $repositoryUrl = "https://x-access-token:$env:CROSS_REPO_TOKEN@github.com/$($repository.Repository).git"
+            if ($sourceRepository -eq $repository.Name -and -not [string]::IsNullOrWhiteSpace($sourceRef)) {
+              git clone --filter=blob:none --no-checkout $repositoryUrl $target
+              if ($LASTEXITCODE -ne 0) {
+                throw "Failed to clone $($repository.Repository)"
+              }
+              git -C $target fetch --depth 1 origin $sourceRef
+              if ($LASTEXITCODE -ne 0) {
+                throw "Failed to fetch $($repository.Repository)@$sourceRef"
+              }
+              git -C $target checkout --detach FETCH_HEAD
+            } else {
+              git clone `
+                --depth 1 `
+                --branch $repository.Ref `
+                $repositoryUrl `
+                $target
+            }
+            if ($LASTEXITCODE -ne 0) {
+              throw "Failed to check out $($repository.Repository)@$($repository.Ref)"
+            }
+          }
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: '12.11.2'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: |
+            agent-model-workspace/pnpm-lock.yaml
+            agent-hlw-web/pnpm-lock.yaml
+            agent-sys-web/pnpm-lock.yaml
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: maven
+
+      - name: Install orchestration dependencies
+        working-directory: agent-model-workspace
+        run: pnpm install --frozen-lockfile
+
+      - name: Install PC dependencies
+        working-directory: agent-hlw-web
+        run: pnpm install --frozen-lockfile
+
+      - name: Install miniapp dependencies
+        working-directory: agent-miniapp
+        run: npm ci
+
+      - name: Install agent console dependencies
+        if: github.event_name == 'schedule' || inputs.profile == 'nightly'
+        working-directory: agent-ai-web
+        run: npm ci
+
+      - name: Install admin console dependencies
+        if: github.event_name == 'schedule' || inputs.profile == 'nightly'
+        working-directory: agent-sys-web
+        run: pnpm install --frozen-lockfile
+
+      - name: Run merge or nightly gate
+        shell: pwsh
+        working-directory: agent-model-workspace
+        run: |
+          $profile = if ('${{ github.event_name }}' -eq 'schedule') {
+            'nightly'
+          } elseif (
+            '${{ github.event_name }}' -eq 'repository_dispatch' -and
+            '${{ github.event.client_payload.profile }}' -eq 'nightly'
+          ) {
+            'nightly'
+          } elseif ('${{ github.event_name }}' -eq 'workflow_dispatch') {
+            '${{ inputs.profile }}'
+          } else {
+            'merge'
+          }
+          pnpm "test:$profile"
+
+      - name: Upload logs, JSON, JUnit, screenshots and traces
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: quality-full-${{ github.run_id }}
+          path: |
+            agent-model-workspace/artifacts/test-runs/
+            agent-model-workspace/artifacts/test-framework/
+            agent-model-workspace/artifacts/test-coverage/
+            agent-model-workspace/artifacts/test-impact/
+            agent-model-workspace/artifacts/test-inventory/
+          if-no-files-found: warn

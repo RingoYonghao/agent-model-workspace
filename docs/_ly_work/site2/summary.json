@@ -1,0 +1,109 @@
+{
+ "site": "site2",
+ "mode": "时间起卦（手工指定分支站点侧故障）",
+ "samples": 5100,
+ "guaCovered": 40,
+ "poolSize": 120,
+ "dates": 15,
+ "totalAssert": 260100,
+ "totalFail": 0,
+ "elapsedSec": 159.997,
+ "summary": [
+  {
+   "key": "dayGanZhi",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "xunKong",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "benGuaName",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "gongWuXing",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "bianGuaName",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "shiPosition",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "yingPosition",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.liuShen",
+   "total": 30600,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.benGanZhi",
+   "total": 30600,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.benLiuQin",
+   "total": 30600,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.benWuXing",
+   "total": 30600,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.moving",
+   "total": 30600,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.shi",
+   "total": 30600,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.ying",
+   "total": 30600,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.bianGanZhi",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.bianLiuQin",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  }
+ ]
+}

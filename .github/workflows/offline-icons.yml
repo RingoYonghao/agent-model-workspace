@@ -1,0 +1,79 @@
+name: offline-icons
+
+on:
+  push:
+    branches: [main, master]
+    paths:
+      - '.github/workflows/offline-icons.yml'
+  pull_request:
+    paths:
+      - '.github/workflows/offline-icons.yml'
+  repository_dispatch:
+    # business-repo-changed 由各业务仓库的统一通知工作流发送（见
+    # docs/testing/40-automation/business-repository-dispatch.yml）。
+    # 图标清单在 agent-sys-web 与 agent-cloud-mini 两侧，所以必须能由
+    # 业务仓库推送触发；下面 job 的 if 只放行 agent-sys-web 的 payload，
+    # 其他仓库的推送不会真的跑这一步。
+    types: [offline-icons-changed, business-repo-changed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-manifest:
+    name: 校验离线图标清单
+    # 清单由 agent-sys-web 生成，并写入 agent-cloud-mini 的 menu-icon-policy.json。
+    # 只在这两个仓库推送时跑，避免其他业务仓库的 dispatch 白跑一次。
+    if: >-
+      github.event_name != 'repository_dispatch' ||
+      github.event.client_payload.repository == 'agent-sys-web' ||
+      github.event.client_payload.repository == 'agent-cloud-mini'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out orchestration repository
+        uses: actions/checkout@v4
+        with:
+          path: agent-model-workspace
+
+      - name: Check out agent-sys-web
+        uses: actions/checkout@v4
+        with:
+          repository: RingoYonghao/agent-sys-web
+          ref: ${{ github.event.client_payload.ref || 'main' }}
+          path: agent-sys-web
+          token: ${{ secrets.CROSS_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+
+      # generate-offline-icons.mjs 同时读 agent-cloud-mini 的两处：
+      #   sql/postgresql/**/*.sql（菜单图标来源）
+      #   yudao-module-system/.../menu-icon-policy.json（写回的白名单）
+      # 缺这一份时 --check 拿空串比对，必然报 "manifest is stale"。
+      - name: Check out agent-cloud-mini
+        uses: actions/checkout@v4
+        with:
+          repository: RingoYonghao/agent-cloud-mini
+          ref: main
+          path: agent-cloud-mini
+          token: ${{ secrets.CROSS_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.11.2
+          run_install: false
+
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: pnpm
+          cache-dependency-path: agent-sys-web/pnpm-lock.yaml
+
+      - name: Install dependencies
+        working-directory: agent-sys-web
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      # --check 不会改写清单；过期、图标缺失或恢复远程导入都会失败。
+      - name: 校验清单并禁止远程 Iconify
+        working-directory: agent-sys-web
+        run: pnpm icons:check

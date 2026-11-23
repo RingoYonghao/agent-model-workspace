@@ -1,0 +1,47 @@
+{
+  "inputs": { "gender": "male" },
+  "chart": {
+    "solar": { "year": 1992, "month": 2, "day": 21, "hour": 22, "minute": 30 },
+    "lunarText": "壬申年 正月 十八",
+    "zhiShiText": "亥时"
+  },
+  "detail": {
+    "trueSolar": { "applied": true, "usedSolar": "1992-02-21 22:14", "offsetMinutes": -16 },
+    "pillars": [
+      {
+        "label": "年柱", "gan": "壬", "zhi": "申", "shiShenGan": "偏印", "ganWuXing": "水",
+        "hideGan": [{ "gan": "庚", "shiShen": "偏印" }, { "gan": "壬", "shiShen": "比肩" }, { "gan": "戊", "shiShen": "七杀" }],
+        "naYin": "剑锋金", "diShi": "病", "ziZuo": "长生", "xunKong": "戌亥", "shenSha": ["驿马", "太极"]
+      },
+      {
+        "label": "月柱", "gan": "壬", "zhi": "寅", "shiShenGan": "偏印", "ganWuXing": "水",
+        "hideGan": [{ "gan": "甲", "shiShen": "七杀" }, { "gan": "丙", "shiShen": "偏财" }, { "gan": "戊", "shiShen": "七杀" }],
+        "naYin": "大溪水", "diShi": "沐浴", "ziZuo": "病", "xunKong": "戌亥", "shenSha": []
+      },
+      {
+        "label": "日柱", "gan": "戊", "zhi": "午", "shiShenGan": "日主", "ganWuXing": "土",
+        "hideGan": [{ "gan": "丁", "shiShen": "正印" }, { "gan": "己", "shiShen": "劫财" }],
+        "naYin": "天上火", "diShi": "帝旺", "ziZuo": "帝旺", "xunKong": "子丑", "shenSha": ["羊刃"]
+      },
+      {
+        "label": "时柱", "gan": "癸", "zhi": "亥", "shiShenGan": "正财", "ganWuXing": "水",
+        "hideGan": [{ "gan": "壬", "shiShen": "比肩" }, { "gan": "甲", "shiShen": "七杀" }],
+        "naYin": "大海水", "diShi": "临官", "ziZuo": "绝", "xunKong": "子丑", "shenSha": []
+      }
+    ],
+    "taiYuan": "癸巳",
+    "mingGong": "甲辰",
+    "shenGong": "乙巳",
+    "yun": {
+      "start": { "text": "6 岁 4 个月起运", "forward": true },
+      "daYun": [
+        { "startAge": 6, "endAge": 15, "ganZhi": "辛丑", "startYear": 1997, "endYear": 2006 },
+        { "startAge": 16, "endAge": 25, "ganZhi": "壬寅", "startYear": 2007, "endYear": 2016 },
+        { "startAge": 26, "endAge": 35, "ganZhi": "癸卯", "startYear": 2017, "endYear": 2026 },
+        { "startAge": 36, "endAge": 45, "ganZhi": "甲辰", "startYear": 2027, "endYear": 2036 },
+        { "startAge": 46, "endAge": 55, "ganZhi": "乙巳", "startYear": 2037, "endYear": 2046 },
+        { "startAge": 56, "endAge": 65, "ganZhi": "丙午", "startYear": 2047, "endYear": 2056 }
+      ]
+    }
+  }
+}

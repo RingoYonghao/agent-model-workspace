@@ -1,0 +1,182 @@
+{
+  "version": 1,
+  "description": "变更影响分析的路径分类和证据策略。",
+  "sourceExtensions": [
+    ".ts",
+    ".tsx",
+    ".js",
+    ".mjs",
+    ".cjs",
+    ".vue",
+    ".java",
+    ".kt",
+    ".xml",
+    ".json",
+    ".yaml",
+    ".yml",
+    ".sql",
+    ".md",
+    ".ps1",
+    ".css",
+    ".scss",
+    ".less",
+    ".html",
+    ".properties",
+    ".toml",
+    ".conf",
+    ".txt"
+  ],
+  "ignoredPathPrefixes": [
+    ".git/",
+    ".idea/",
+    ".vscode/",
+    "artifacts/",
+    "backups/",
+    "node_modules/",
+    "coverage/",
+    "dist/",
+    "dist-e2e/",
+    "target/",
+    "playwright-report/",
+    "test-results/",
+    ".turbo/",
+    ".vite/"
+  ],
+  "ignoredPathSegments": [
+    "/node_modules/",
+    "/dist/",
+    "/dist-e2e/",
+    "/target/",
+    "/coverage/",
+    "/playwright-report/",
+    "/test-results/",
+    "/.turbo/"
+  ],
+  "requirementDocumentPrefixes": [
+    "docs/design/",
+    "docs/testing/99-traceability/",
+    "agent-model-workspace/docs/design/",
+    "agent-model-workspace/docs/testing/99-traceability/"
+  ],
+  "testFilePatterns": [
+    ".spec.ts",
+    ".test.ts",
+    ".spec.js",
+    ".test.js",
+    "/src/test/",
+    "/e2e/"
+  ],
+  "infrastructurePathPrefixes": [
+    ".github/",
+    "docs/testing/",
+    "scripts/quality/",
+    "agent-model-workspace/.github/",
+    "agent-model-workspace/docs/testing/",
+    "agent-model-workspace/scripts/quality/",
+    "agent-model-workspace/package.json",
+    "agent-model-workspace/pnpm-lock.yaml",
+    "agent-model-workspace/pnpm-workspace.yaml",
+    "package.json",
+    "pnpm-lock.yaml",
+    "pnpm-workspace.yaml",
+    "agent-hlw-web/package.json",
+    "agent-hlw-web/pnpm-lock.yaml",
+    "agent-hlw-web/pnpm-workspace.yaml",
+    "agent-hlw-web/apps/pc/package.json",
+    "agent-hlw-web/apps/pc/vite.config.ts",
+    "agent-hlw-web/apps/pc/playwright.config.ts",
+    "agent-hlw-web/apps/pc/playwright.fullstack.config.ts",
+    "agent-hlw-web/apps/pc/playwright.fullstack-prod.config.ts",
+    "agent-hlw-web/apps/pc/playwright.quality.config.ts",
+    "agent-miniapp/package.json",
+    "agent-miniapp/package-lock.json",
+    "agent-ai-web/package.json",
+    "agent-ai-web/package-lock.json",
+    "agent-sys-web/package.json",
+    "agent-sys-web/pnpm-lock.yaml"
+  ],
+  "productionRoots": [
+    "agent-hlw-web/packages/",
+    "agent-hlw-web/apps/",
+    "agent-cloud-mini/",
+    "agent-platform/",
+    "agent-miniapp/",
+    "agent-ai-web/",
+    "agent-sys-web/"
+  ],
+  "fallbackMappings": [
+    {
+      "pathPrefix": "agent-hlw-web/apps/pc/src/",
+      "features": [
+        "portal.public",
+        "portal.support",
+        "auth.email-code",
+        "auth.channel",
+        "archive",
+        "ai.skill",
+        "bazi.core",
+        "liuyao.core",
+        "qimen.core",
+        "ziwei.core",
+        "daliuren.core"
+      ]
+    },
+    {
+      "pathPrefix": "agent-hlw-web/packages/",
+      "features": [
+        "portal.public",
+        "auth.email-code",
+        "archive",
+        "ai.skill",
+        "bazi.core",
+        "liuyao.core",
+        "qimen.core",
+        "ziwei.core",
+        "daliuren.core"
+      ]
+    },
+    {
+      "pathPrefix": "agent-cloud-mini/",
+      "allFeatures": true
+    }
+  ],
+  "requiredInfrastructureGates": {
+    "agent-model-workspace/scripts/quality/": [
+      "test-framework-check",
+      "change-impact-check",
+      "test-catalog-check",
+      "test-coverage"
+    ],
+    "agent-model-workspace/docs/testing/": [
+      "docs-check",
+      "test-catalog-check",
+      "test-coverage"
+    ],
+    "agent-model-workspace/.github/": [
+      "test-framework-check"
+    ],
+    "scripts/quality/": [
+      "test-framework-check",
+      "change-impact-check",
+      "test-catalog-check",
+      "test-coverage"
+    ],
+    "docs/testing/": [
+      "docs-check",
+      "test-catalog-check",
+      "test-coverage"
+    ],
+    ".github/": [
+      "test-framework-check"
+    ],
+    "agent-hlw-web/apps/pc/playwright": [
+      "test-framework-check"
+    ],
+    "agent-hlw-web/apps/pc/package.json": [
+      "test-framework-check"
+    ],
+    "agent-hlw-web/apps/pc/vite.config.ts": [
+      "test-framework-check"
+    ]
+  }
+}

@@ -1,0 +1,108 @@
+{
+ "site": "site3",
+ "samples": 5100,
+ "combosCovered": 4096,
+ "guaCovered": 64,
+ "dates": 15,
+ "totalAssert": 281448,
+ "totalFail": 0,
+ "elapsedSec": 0.653,
+ "summary": [
+  {
+   "key": "dayGanZhi",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "xunKong",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "benGuaName",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "gongWuXing",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "bianGuaName",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "shiPosition",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "yingPosition",
+   "total": 5100,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.liuShen",
+   "total": 30600,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.benGanZhi",
+   "total": 30600,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.benLiuQin",
+   "total": 30600,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.benWuXing",
+   "total": 30600,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.moving",
+   "total": 30600,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.shi",
+   "total": 30600,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.ying",
+   "total": 30600,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.bianGanZhi",
+   "total": 15774,
+   "fail": 0,
+   "samples": []
+  },
+  {
+   "key": "row.bianLiuQin",
+   "total": 15774,
+   "fail": 0,
+   "samples": []
+  }
+ ]
+}

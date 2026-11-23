@@ -1,0 +1,46 @@
+{
+  "gender": "男",
+  "solarDate": "1992-02-21",
+  "time": "22:30",
+  "lunarDate": "一九九二年正月十八",
+  "chineseDate": "壬申年壬寅月戊午日癸亥时",
+  "trueSolar": { "clock": "22:14", "offsetText": "-16 分钟" },
+  "soulBranch": "午",
+  "bodyBranch": "申",
+  "fiveElementsClass": "土五局",
+  "palaces": [
+    {
+      "name": "命宫", "heavenlyStem": "戊", "earthlyBranch": "午", "isBodyPalace": false,
+      "majorStars": [
+        { "name": "紫微", "brightness": "庙", "mutagen": "" },
+        { "name": "天府", "brightness": "旺", "mutagen": "禄" }
+      ],
+      "minorStars": [{ "name": "左辅", "mutagen": "" }, { "name": "文昌", "mutagen": "" }],
+      "decadalRange": "6-15"
+    },
+    {
+      "name": "财帛", "heavenlyStem": "癸", "earthlyBranch": "酉", "isBodyPalace": false,
+      "majorStars": [{ "name": "武曲", "brightness": "利", "mutagen": "权" }],
+      "minorStars": [{ "name": "擎羊", "mutagen": "" }],
+      "decadalRange": "36-45"
+    },
+    {
+      "name": "官禄", "heavenlyStem": "甲", "earthlyBranch": "寅", "isBodyPalace": false,
+      "majorStars": [],
+      "minorStars": [{ "name": "铃星", "mutagen": "" }],
+      "decadalRange": "26-35"
+    },
+    {
+      "name": "迁移", "heavenlyStem": "甲", "earthlyBranch": "申", "isBodyPalace": true,
+      "majorStars": [{ "name": "天机", "brightness": "陷", "mutagen": "忌" }],
+      "minorStars": [],
+      "decadalRange": "16-25"
+    },
+    {
+      "name": "夫妻", "heavenlyStem": "乙", "earthlyBranch": "丑", "isBodyPalace": false,
+      "majorStars": [{ "name": "太阴", "brightness": "平", "mutagen": "科" }],
+      "minorStars": [{ "name": "右弼", "mutagen": "" }],
+      "decadalRange": "46-55"
+    }
+  ]
+}

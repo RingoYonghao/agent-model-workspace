@@ -1,0 +1,290 @@
+{
+  "generatedAt": "2026-10-25T06:13:27.310Z",
+  "source": "p.china95.com",
+  "year": 2024,
+  "month": 8,
+  "checks": 62,
+  "diffs": 0,
+  "rate": 100,
+  "rows": [
+    {
+      "day": 1,
+      "remote": "阴7",
+      "localChaibu": "阴7",
+      "localZhiRun": "阴2",
+      "remoteZhiRun": "阴2",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 2,
+      "remote": "阴7",
+      "localChaibu": "阴7",
+      "localZhiRun": "阴2",
+      "remoteZhiRun": "阴2",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 3,
+      "remote": "阴1",
+      "localChaibu": "阴1",
+      "localZhiRun": "阴5",
+      "remoteZhiRun": "阴5",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 4,
+      "remote": "阴1",
+      "localChaibu": "阴1",
+      "localZhiRun": "阴5",
+      "remoteZhiRun": "阴5",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 5,
+      "remote": "阴1",
+      "localChaibu": "阴1",
+      "localZhiRun": "阴5",
+      "remoteZhiRun": "阴5",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 6,
+      "remote": "阴1",
+      "localChaibu": "阴1",
+      "localZhiRun": "阴5",
+      "remoteZhiRun": "阴5",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 7,
+      "remote": "阴5",
+      "localChaibu": "阴5",
+      "localZhiRun": "阴5",
+      "remoteZhiRun": "阴5",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 8,
+      "remote": "阴8",
+      "localChaibu": "阴8",
+      "localZhiRun": "阴8",
+      "remoteZhiRun": "阴8",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 9,
+      "remote": "阴8",
+      "localChaibu": "阴8",
+      "localZhiRun": "阴8",
+      "remoteZhiRun": "阴8",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 10,
+      "remote": "阴8",
+      "localChaibu": "阴8",
+      "localZhiRun": "阴8",
+      "remoteZhiRun": "阴8",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 11,
+      "remote": "阴8",
+      "localChaibu": "阴8",
+      "localZhiRun": "阴8",
+      "remoteZhiRun": "阴8",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 12,
+      "remote": "阴8",
+      "localChaibu": "阴8",
+      "localZhiRun": "阴8",
+      "remoteZhiRun": "阴8",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 13,
+      "remote": "阴2",
+      "localChaibu": "阴2",
+      "localZhiRun": "阴1",
+      "remoteZhiRun": "阴1",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 14,
+      "remote": "阴2",
+      "localChaibu": "阴2",
+      "localZhiRun": "阴1",
+      "remoteZhiRun": "阴1",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 15,
+      "remote": "阴2",
+      "localChaibu": "阴2",
+      "localZhiRun": "阴1",
+      "remoteZhiRun": "阴1",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 16,
+      "remote": "阴2",
+      "localChaibu": "阴2",
+      "localZhiRun": "阴1",
+      "remoteZhiRun": "阴1",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 17,
+      "remote": "阴2",
+      "localChaibu": "阴2",
+      "localZhiRun": "阴1",
+      "remoteZhiRun": "阴1",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 18,
+      "remote": "阴5",
+      "localChaibu": "阴5",
+      "localZhiRun": "阴4",
+      "remoteZhiRun": "阴4",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 19,
+      "remote": "阴5",
+      "localChaibu": "阴5",
+      "localZhiRun": "阴4",
+      "remoteZhiRun": "阴4",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 20,
+      "remote": "阴5",
+      "localChaibu": "阴5",
+      "localZhiRun": "阴4",
+      "remoteZhiRun": "阴4",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 21,
+      "remote": "阴5",
+      "localChaibu": "阴5",
+      "localZhiRun": "阴4",
+      "remoteZhiRun": "阴4",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 22,
+      "remote": "阴5",
+      "localChaibu": "阴5",
+      "localZhiRun": "阴4",
+      "remoteZhiRun": "阴4",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 23,
+      "remote": "阴7",
+      "localChaibu": "阴7",
+      "localZhiRun": "阴7",
+      "remoteZhiRun": "阴7",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 24,
+      "remote": "阴7",
+      "localChaibu": "阴7",
+      "localZhiRun": "阴7",
+      "remoteZhiRun": "阴7",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 25,
+      "remote": "阴7",
+      "localChaibu": "阴7",
+      "localZhiRun": "阴7",
+      "remoteZhiRun": "阴7",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 26,
+      "remote": "阴7",
+      "localChaibu": "阴7",
+      "localZhiRun": "阴7",
+      "remoteZhiRun": "阴7",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 27,
+      "remote": "阴7",
+      "localChaibu": "阴7",
+      "localZhiRun": "阴7",
+      "remoteZhiRun": "阴7",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 28,
+      "remote": "阴1",
+      "localChaibu": "阴1",
+      "localZhiRun": "阴9",
+      "remoteZhiRun": "阴9",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 29,
+      "remote": "阴1",
+      "localChaibu": "阴1",
+      "localZhiRun": "阴9",
+      "remoteZhiRun": "阴9",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 30,
+      "remote": "阴1",
+      "localChaibu": "阴1",
+      "localZhiRun": "阴9",
+      "remoteZhiRun": "阴9",
+      "cbOk": true,
+      "zrOk": true
+    },
+    {
+      "day": 31,
+      "remote": "阴1",
+      "localChaibu": "阴1",
+      "localZhiRun": "阴9",
+      "remoteZhiRun": "阴9",
+      "cbOk": true,
+      "zrOk": true
+    }
+  ]
+}

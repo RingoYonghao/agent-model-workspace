@@ -1,0 +1,163 @@
+{
+  "version": 1,
+  "scenarios": {
+    "auth.email-code.real-mail": {
+      "title": "真实邮箱验证码投递与登录",
+      "description": "使用真实 SMTP 发送验证码，并由测试人员提供收件箱或一次性验证码。",
+      "implemented": true,
+      "runtimePromptMode": "interactive-console",
+      "playwrightTags": ["@manual:auth.email-code.real-mail"],
+      "estimatedMinutes": 5,
+      "requirements": [
+        {
+          "key": "TEST_EMAIL",
+          "label": "测试收件邮箱",
+          "type": "email",
+          "sensitive": false,
+          "phase": "preflight",
+          "description": "用于接收验证码、允许本次测试发送邮件"
+        },
+        {
+          "key": "EMAIL_VERIFICATION_CODE",
+          "label": "一次性邮箱验证码",
+          "type": "one-time-code",
+          "sensitive": true,
+          "phase": "runtime",
+          "description": "测试发送邮件后，由程序暂停并提示用户输入，不能在测试前预填"
+        }
+      ]
+    },
+    "ai.skill.real-llm": {
+      "title": "真实 LLM 技能调用",
+      "description": "调用真实模型服务，可能产生外部调用和额度消耗。",
+      "implemented": true,
+      "runtimePromptMode": "approval-only",
+      "playwrightTags": ["@manual:ai.skill.real-llm"],
+      "estimatedMinutes": 5,
+      "requirements": [
+        {
+          "key": "REAL_LLM_APPROVED",
+          "label": "真实模型调用授权",
+          "type": "approval",
+          "sensitive": false,
+          "phase": "preflight",
+          "description": "确认允许调用真实模型并接受本次测试的额度消耗"
+        }
+      ]
+    },
+    "sms.real-code": {
+      "title": "真实短信验证码",
+      "description": "向真实手机号发送短信并获取一次性验证码。",
+      "implemented": true,
+      "runtimePromptMode": "interactive-console",
+      "playwrightTags": ["@manual:sms.real-code"],
+      "estimatedMinutes": 5,
+      "requirements": [
+        {
+          "key": "TEST_MOBILE",
+          "label": "测试手机号",
+          "type": "mobile",
+          "sensitive": true,
+          "phase": "preflight",
+          "description": "用户明确同意为本次测试接收短信"
+        },
+        {
+          "key": "SMS_VERIFICATION_CODE",
+          "label": "一次性短信验证码",
+          "type": "one-time-code",
+          "sensitive": true,
+          "phase": "runtime",
+          "description": "短信发送后由程序暂停并提示用户输入"
+        }
+      ]
+    },
+    "mfa.totp": {
+      "title": "真实 MFA/TOTP 验证",
+      "description": "使用用户提供的认证器动态口令验证 MFA 登录。",
+      "implemented": false,
+      "runtimePromptMode": "interactive-console",
+      "playwrightTags": ["@manual:mfa.totp"],
+      "estimatedMinutes": 5,
+      "requirements": [
+        {
+          "key": "TOTP_CODE",
+          "label": "当前动态验证码",
+          "type": "one-time-code",
+          "sensitive": true,
+          "phase": "runtime",
+          "description": "在登录挑战出现时由用户实时输入"
+        }
+      ]
+    },
+    "oauth.real-provider": {
+      "title": "真实第三方登录",
+      "description": "通过真实微信、Google 或其他 OAuth 账号完成浏览器登录。",
+      "implemented": false,
+      "runtimePromptMode": "browser-user-login",
+      "playwrightTags": ["@manual:oauth.real-provider"],
+      "estimatedMinutes": 10,
+      "requirements": [
+        {
+          "key": "OAUTH_PROVIDER_APPROVED",
+          "label": "第三方登录授权",
+          "type": "approval",
+          "sensitive": false,
+          "phase": "preflight",
+          "description": "用户确认允许打开第三方登录页面并使用测试账号"
+        }
+      ]
+    },
+    "payment.sandbox-account": {
+      "title": "支付沙箱验证",
+      "description": "使用支付平台沙箱账号验证支付、回调和订单状态。",
+      "implemented": false,
+      "runtimePromptMode": "external-user-action",
+      "playwrightTags": ["@manual:payment.sandbox-account"],
+      "estimatedMinutes": 15,
+      "requirements": [
+        {
+          "key": "PAYMENT_SANDBOX_APPROVED",
+          "label": "支付沙箱测试授权",
+          "type": "approval",
+          "sensitive": false,
+          "phase": "preflight",
+          "description": "明确仅使用沙箱，禁止触发真实扣款"
+        }
+      ]
+    },
+    "mailbox.imap-automation": {
+      "title": "自动读取测试邮箱",
+      "description": "通过 IMAP 或邮箱服务商 API 自动读取验证码，替代人工输入。",
+      "implemented": false,
+      "runtimePromptMode": "automatic",
+      "playwrightTags": ["@manual:mailbox.imap-automation"],
+      "estimatedMinutes": 10,
+      "requirements": [
+        {
+          "key": "MAILBOX_HOST",
+          "label": "IMAP 或 API 服务地址",
+          "type": "host",
+          "sensitive": false,
+          "phase": "preflight",
+          "description": "例如 imap.126.com 或服务商 API 地址"
+        },
+        {
+          "key": "MAILBOX_USERNAME",
+          "label": "测试邮箱账号",
+          "type": "username",
+          "sensitive": true,
+          "phase": "preflight",
+          "description": "专用测试账号，不使用个人主邮箱"
+        },
+        {
+          "key": "MAILBOX_CREDENTIAL",
+          "label": "IMAP/API 只读凭证",
+          "type": "secret",
+          "sensitive": true,
+          "phase": "preflight",
+          "description": "通过临时环境变量或受控密钥文件提供，禁止写入代码库"
+        }
+      ]
+    }
+  }
+}

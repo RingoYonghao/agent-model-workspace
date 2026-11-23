@@ -1,0 +1,40 @@
+{
+  "jia": "shi",
+  "pan": "zhuan",
+  "riJia": null,
+  "solarText": "2026-11-05 09:20",
+  "lunarText": "九月十六",
+  "pillars": [
+    { "gan": "丙", "zhi": "午" },
+    { "gan": "戊", "zhi": "戌" },
+    { "gan": "甲", "zhi": "申" },
+    { "gan": "己", "zhi": "巳" }
+  ],
+  "trueSolarOffset": -8,
+  "juText": "阴遁三局",
+  "xunShou": "甲子",
+  "xunShouYi": "戊",
+  "zhiFuXing": "天冲",
+  "zhiFuGong": "震",
+  "zhiShiMen": "伤门",
+  "zhiShiGong": "巽",
+  "dingJuDetail": "拆补法·秋分上元",
+  "keInfo": null,
+  "fenInfo": null,
+  "badges": [{ "text": "伏吟" }, { "text": "五不遇时" }],
+  "riKong": "午未",
+  "shiKong": "戌亥",
+  "riMa": "申",
+  "shiMa": "寅",
+  "gongs": [
+    { "gongName": "坎一宫", "fangwei": "正北", "shen": "值符", "xing": "天蓬", "tianGan": "壬", "diGan": "戊", "anGan": "乙", "men": "休门", "maMark": true },
+    { "gongName": "坤二宫", "fangwei": "西南", "shen": "腾蛇", "xing": "天芮", "tianGan": "乙", "diGan": "己", "men": "死门", "kongMark": true },
+    { "gongName": "震三宫", "fangwei": "正东", "shen": "太阴", "xing": "天冲", "tianGan": "丙", "diGan": "庚", "men": "伤门", "keYing": { "geju": "青龙返首", "duanYu": "谋事可成。宜进取。" } },
+    { "gongName": "巽四宫", "fangwei": "东南", "shen": "六合", "xing": "天辅", "tianGan": "丁", "diGan": "辛", "men": "杜门", "shiKong": true },
+    { "gongName": "中五宫", "fangwei": "中央", "xing": "天禽", "qinGan": "坤二" },
+    { "gongName": "乾六宫", "fangwei": "西北", "shen": "白虎", "xing": "天心", "tianGan": "庚", "diGan": "丙", "men": "开门", "keYing": { "duanYu": "刚柔相济。可谋可守。", "pair": "庚加丙" } },
+    { "gongName": "兑七宫", "fangwei": "正西", "shen": "玄武", "xing": "天柱", "tianGan": "辛", "diGan": "丁", "men": "惊门" },
+    { "gongName": "艮八宫", "fangwei": "东北", "shen": "九地", "xing": "天任", "tianGan": "癸", "diGan": "壬", "men": "生门" },
+    { "gongName": "离九宫", "fangwei": "正南", "shen": "九天", "xing": "天英", "tianGan": "戊", "diGan": "癸", "men": "景门" }
+  ]
+}

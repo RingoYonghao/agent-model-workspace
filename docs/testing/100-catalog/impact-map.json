@@ -1,0 +1,255 @@
+{
+  "version": 1,
+  "mappings": [
+    {
+      "pathPrefixes": [
+        "agent-model-workspace/AGENT.md",
+        "agent-model-workspace/env.md",
+        "agent-model-workspace/agent配置手册.md",
+        "agent-model-workspace/用户权限安全维护手册.md",
+        "agent-model-workspace/docs/history/HANDOFF-20261114.md"
+      ],
+      "allFeatures": true
+    },
+    {
+      "pathPrefixes": [
+        "agent-hlw-web/packages/auth/src/bff-session.ts",
+        "agent-hlw-web/packages/auth/src/bff-session.spec.ts"
+      ],
+      "features": ["auth.email-code", "auth.member-password"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-cloud-mini/yudao-gateway/src/main/java/cn/iocoder/yudao/gateway/bff/BffAuthController.java",
+        "agent-cloud-mini/yudao-module-system/yudao-module-system-server/src/main/java/cn/iocoder/yudao/module/system/service/auth/AuthEmailCodeService.java",
+        "agent-cloud-mini/yudao-module-member/yudao-module-member-server/src/main/java/cn/iocoder/yudao/module/member/service/auth/MemberAuthServiceImpl.java"
+      ],
+      "features": ["auth.email-code", "auth.channel"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-hlw-web/apps/pc/e2e/fullstack/archive-favorite.spec.ts",
+        "agent-hlw-web/apps/pc/src/archive"
+      ],
+      "features": ["archive"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-hlw-web/apps/pc/src/modules/bazi"
+      ],
+      "features": ["bazi.core"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-hlw-web/apps/pc/src/modules/liuyao"
+      ],
+      "features": ["liuyao.core"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-hlw-web/apps/pc/src/modules/qimen"
+      ],
+      "features": ["qimen.core"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-hlw-web/apps/pc/src/modules/ziwei"
+      ],
+      "features": ["ziwei.core"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-hlw-web/apps/pc/src/modules/daliuren"
+      ],
+      "features": ["daliuren.core"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-hlw-web/apps/pc/src/ai"
+      ],
+      "features": ["ai.skill"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-hlw-web/apps/pc/src/auth",
+        "agent-hlw-web/apps/pc/src/session.ts",
+        "agent-hlw-web/apps/pc/src/ui/features/auth",
+        "agent-hlw-web/apps/pc/src/ui/pages/login",
+        "agent-hlw-web/apps/pc/src/ui/pages/oauth-callback"
+      ],
+      "features": [
+        "auth.email-code",
+        "auth.channel",
+        "auth.sms",
+        "auth.member-password",
+        "auth.oauth"
+      ]
+    },
+    {
+      "pathPrefixes": [
+        "agent-cloud-mini/yudao-module-member/yudao-module-member-server/src/main/java/cn/iocoder/yudao/module/member/controller/app/user",
+        "agent-cloud-mini/yudao-module-member/yudao-module-member-server/src/main/java/cn/iocoder/yudao/module/member/controller/admin/user",
+        "agent-cloud-mini/yudao-module-member/yudao-module-member-server/src/main/java/cn/iocoder/yudao/module/member/service/user",
+        "agent-cloud-mini/yudao-module-member/yudao-module-member-server/src/test/java/cn/iocoder/yudao/module/member/service/user"
+      ],
+      "features": ["auth.member-password"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-sys-web/src/views/member/user",
+        "agent-sys-web/src/api/member/user"
+      ],
+      "features": ["auth.member-password"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-hlw-web/apps/pc/src/router",
+        "agent-hlw-web/apps/pc/src/ui/registry",
+        "agent-hlw-web/apps/pc/src/ui/layouts",
+        "agent-hlw-web/apps/pc/src/ui/components/portal"
+      ],
+      "features": [
+        "portal.public",
+        "portal.support",
+        "bazi.core",
+        "liuyao.core",
+        "qimen.core",
+        "ziwei.core",
+        "daliuren.core"
+      ]
+    },
+    {
+      "pathPrefixes": [
+        "agent-hlw-web/apps/pc/vite.config.ts",
+        "agent-hlw-web/apps/pc/package.json"
+      ],
+      "features": [
+        "portal.public",
+        "portal.support",
+        "auth.email-code",
+        "auth.channel",
+        "archive",
+        "ai.skill",
+        "bazi.core",
+        "liuyao.core",
+        "qimen.core",
+        "ziwei.core",
+        "daliuren.core",
+        "web.quality"
+      ]
+    },
+    {
+      "pathPrefixes": [
+        "agent-hlw-web/apps/pc/playwright.config.ts",
+        "agent-hlw-web/apps/pc/playwright.fullstack.config.ts",
+        "agent-hlw-web/apps/pc/playwright.fullstack-prod.config.ts",
+        "agent-hlw-web/apps/pc/playwright.quality.config.ts"
+      ],
+      "features": ["web.quality"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-hlw-web/apps/pc/src/ui/pages",
+        "agent-hlw-web/apps/pc/src/ui/components"
+      ],
+      "features": [
+        "portal.support",
+        "archive",
+        "bazi.core",
+        "liuyao.core",
+        "qimen.core",
+        "ziwei.core",
+        "daliuren.core"
+      ]
+    },
+    {
+      "pathPrefixes": [
+        "agent-hlw-web/packages/domain",
+        "agent-hlw-web/packages/http",
+        "agent-hlw-web/packages/contracts"
+      ],
+      "features": [
+        "portal.public",
+        "auth.email-code",
+        "archive",
+        "ai.skill",
+        "bazi.core",
+        "liuyao.core",
+        "qimen.core",
+        "ziwei.core",
+        "daliuren.core"
+      ]
+    },
+    {
+      "pathPrefixes": [
+        "agent-cloud-mini/yudao-module-miniapp/yudao-module-miniapp-server/src/main/java/cn/iocoder/yudao/module/miniapp/service/archive",
+        "agent-cloud-mini/yudao-module-miniapp/yudao-module-miniapp-server/src/main/java/cn/iocoder/yudao/module/miniapp/controller/app/archive",
+        "agent-cloud-mini/yudao-module-miniapp/yudao-module-miniapp-server/src/main/java/cn/iocoder/yudao/module/miniapp/document"
+      ],
+      "features": ["archive", "ai.skill"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-cloud-mini/yudao-gateway/src/main/java/cn/iocoder/yudao/gateway/bff",
+        "agent-cloud-mini/yudao-module-system/yudao-module-system-server/src/main/java/cn/iocoder/yudao/module/system/service/auth",
+        "agent-cloud-mini/yudao-module-system/yudao-module-system-server/src/main/java/cn/iocoder/yudao/module/system/controller/admin/auth",
+        "agent-cloud-mini/yudao-module-member/yudao-module-member-server/src/main/java/cn/iocoder/yudao/module/member/service/auth",
+        "agent-cloud-mini/yudao-module-member/yudao-module-member-server/src/main/java/cn/iocoder/yudao/module/member/controller/app/auth"
+      ],
+      "features": [
+        "auth.email-code",
+        "auth.channel",
+        "auth.sms",
+        "auth.member-password",
+        "auth.oauth"
+      ]
+    },
+    {
+      "pathPrefixes": [
+        "agent-cloud-mini/yudao-module-miniapp/yudao-module-miniapp-server/src/main/java/cn/iocoder/yudao/module/miniapp/document/insight",
+        "agent-cloud-mini/yudao-module-miniapp/yudao-module-miniapp-server/src/main/java/cn/iocoder/yudao/module/miniapp/controller/admin/insight"
+      ],
+      "features": ["ai.skill", "archive"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-platform/"
+      ],
+      "features": ["ai.skill"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-miniapp/"
+      ],
+      "features": [
+        "bazi.core",
+        "liuyao.core",
+        "qimen.core",
+        "ziwei.core",
+        "daliuren.core",
+        "divination.sidecar",
+        "archive",
+        "auth.member-password",
+        "ai.skill"
+      ]
+    },
+    {
+      "pathPrefixes": [
+        "agent-ai-web/"
+      ],
+      "features": ["agent.console"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-sys-web/"
+      ],
+      "features": ["admin.console"]
+    },
+    {
+      "pathPrefixes": [
+        "agent-cloud-mini/sql/"
+      ],
+      "allFeatures": true
+    }
+  ]
+}

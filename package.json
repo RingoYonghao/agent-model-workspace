@@ -1,0 +1,27 @@
+{
+  "name": "agent-model",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "pwsh -NoProfile -File scripts/quality/test-all.ps1 -Profile pr",
+    "test:pr": "pwsh -NoProfile -File scripts/quality/test-all.ps1 -Profile pr",
+    "test:merge": "pwsh -NoProfile -File scripts/quality/test-all.ps1 -Profile merge",
+    "test:nightly": "pwsh -NoProfile -File scripts/quality/test-all.ps1 -Profile nightly",
+    "test:index": "pwsh -NoProfile -File scripts/quality/test-run-index.ps1",
+    "e2e:seed": "pwsh -NoProfile -File scripts/quality/e2e-data.ps1 -Action seed",
+    "e2e:cleanup": "pwsh -NoProfile -File scripts/quality/e2e-data.ps1 -Action cleanup",
+    "docs:check": "node scripts/quality/docs-check.mjs",
+    "quality:ui-stats": "node scripts/quality/ui-stats.mjs",
+    "quality:catalog": "node scripts/quality/test-catalog-check.mjs",
+    "quality:coverage": "node scripts/quality/test-coverage.mjs",
+    "quality:inventory": "node scripts/quality/inventory.mjs",
+    "quality:impact": "node scripts/quality/change-impact.mjs",
+    "quality:impact:baseline": "node scripts/quality/change-impact.mjs --snapshot",
+    "test:feature": "pwsh -NoProfile -File scripts/quality/test-feature.ps1",
+    "test:changed": "pwsh -NoProfile -File scripts/quality/test-change.ps1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC"
+}

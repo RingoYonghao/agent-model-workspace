@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>奇门遁甲模块设计稿 v1 · 命理小程序（待确认，确认后才写代码）</title>
+<style>
+  :root {
+    --brand: #2b5cff; --brand-soft: #eef2ff; --on-brand: #ffffff;
+    --bg-page: #f5f6f8; --bg-surface: #ffffff; --bg-elevated: #f0f1f3;
+    --text-primary: #1f2329; --text-secondary: #5a6270; --text-muted: #8a9099;
+    --border: #eef0f3;
+    --spring: #4a9d5f; --summer: #c8503c; --autumn: #c08a2d; --winter: #3f72a8;
+    --gold: #b8860b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #e9ebef; color: var(--text-primary); padding: 40px 24px 80px; }
+  .doc-head { max-width: 1320px; margin: 0 auto 24px; }
+  .doc-head h1 { font-size: 26px; margin-bottom: 10px; }
+  .doc-head p { color: var(--text-secondary); font-size: 14px; line-height: 1.8; max-width: 1080px; }
+  .doc-head code { background: var(--bg-elevated); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+  .doc-head .todo { display: inline-block; font-size: 12px; color: var(--summer); border: 1px solid var(--summer); border-radius: 6px; padding: 2px 10px; margin-left: 10px; vertical-align: 3px; font-weight: 600; }
+
+  /* ---------- 信息架构图 ---------- */
+  .arch { max-width: 1320px; margin: 0 auto 40px; background: var(--bg-surface); border-radius: 16px; padding: 28px 32px; }
+  .arch h2 { font-size: 17px; margin-bottom: 18px; }
+  .arch h2 span { font-size: 12px; color: var(--text-muted); font-weight: 500; margin-left: 10px; }
+  .arch-flow { display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; }
+  .arch-node { border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 16px; background: var(--bg-page); min-width: 150px; flex: 1; }
+  .arch-node b { font-size: 13.5px; display: block; margin-bottom: 4px; }
+  .arch-node span { font-size: 11px; color: var(--text-muted); line-height: 1.6; display: block; }
+  .arch-node.main { border-color: var(--brand); background: var(--brand-soft); }
+  .arch-node.main b { color: var(--brand); }
+  .arch-node.aux { border-style: dashed; }
+  .arch-arrow { align-self: center; color: var(--text-muted); font-size: 18px; padding: 0 10px; flex-shrink: 0; }
+  .arch-row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .arch-sub { font-size: 11px; color: var(--text-secondary); background: var(--bg-elevated); border-radius: 8px; padding: 6px 10px; line-height: 1.6; }
+  .arch-sub b { color: var(--text-primary); }
+  .arch-legend { margin-top: 14px; font-size: 11px; color: var(--text-muted); }
+  .arch-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 4px 0 12px; vertical-align: -1px; }
+  .arch-legend .i1 { background: var(--brand-soft); border: 1.5px solid var(--brand); }
+  .arch-legend .i2 { background: var(--bg-page); border: 1.5px solid var(--border); }
+  .arch-legend .i3 { background: #fff; border: 1.5px dashed var(--text-muted); }
+
+  .screens { display: flex; gap: 32px; flex-wrap: wrap; justify-content: center; max-width: 1320px; margin: 0 auto; }
+  .screen-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .screen-label { font-size: 13px; color: var(--text-muted); font-weight: 600; text-align: center; }
+  .screen-label b { color: var(--brand); }
+  .screen-label .db { display: block; font-weight: 400; font-size: 11px; color: #a6abb3; margin-top: 2px; }
+
+  .phone { width: 390px; height: 800px; background: var(--bg-page); border-radius: 42px; border: 10px solid #1a1d22; box-shadow: 0 24px 60px rgba(20,24,40,.18); overflow: hidden; position: relative; display: flex; flex-direction: column; }
+  .navbar { background: var(--brand); color: var(--on-brand); padding: 18px 20px; display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+  .navbar .back { font-size: 26px; line-height: 1; opacity: .9; }
+  .navbar .title { font-size: 16px; font-weight: 600; }
+  .navbar .right { margin-left: auto; font-size: 12px; opacity: .85; }
+  .body { flex: 1; overflow-y: auto; padding: 14px; position: relative; }
+  .body::-webkit-scrollbar { width: 0; }
+
+  .card { background: var(--bg-surface); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  .card-head { display: flex; align-items: baseline; margin-bottom: 12px; }
+  .card-title { font-size: 15px; font-weight: 700; }
+  .head-hint { margin-left: auto; font-size: 11px; color: var(--text-muted); }
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  .field-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 7px; display: flex; align-items: center; }
+  .field-label .req { color: var(--summer); margin-right: 3px; }
+  .field-label .opt { color: var(--text-muted); font-size: 10px; margin-left: 6px; }
+  .input { width: 100%; border: 1px solid var(--border); background: var(--bg-elevated); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--text-primary); }
+  .input::placeholder { color: var(--text-muted); }
+  .input.readonly { color: var(--text-secondary); }
+  .tip { font-size: 10.5px; color: var(--text-muted); margin-top: 6px; line-height: 1.6; }
+  .btn-primary { width: 100%; background: var(--brand); color: var(--on-brand); border: none; border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 600; text-align: center; }
+  .btn-ghost { background: var(--bg-elevated); color: var(--text-secondary); border: none; border-radius: 12px; padding: 13px 4px; font-size: 13px; text-align: center; }
+
+  /* chips / tabs */
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip { font-size: 11.5px; padding: 6px 12px; border-radius: 999px; background: var(--bg-elevated); color: var(--text-secondary); border: 1px solid transparent; }
+  .chip.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+  .chip.link { background: var(--bg-surface); border-color: var(--border); color: var(--text-primary); }
+  .chip.lock { opacity: .45; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
+  .tab { font-size: 12px; padding: 6px 12px; border-radius: 9px; background: var(--bg-elevated); color: var(--text-secondary); }
+  .tab.on { background: var(--brand); color: #fff; font-weight: 600; }
+  .seg { display: flex; background: var(--bg-elevated); border-radius: 10px; padding: 3px; }
+  .seg-item { flex: 1; text-align: center; font-size: 12.5px; padding: 7px 0; border-radius: 8px; color: var(--text-secondary); }
+  .seg-item.on { background: var(--bg-surface); color: var(--brand); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+
+  /* 紧凑卡片（起局页 求测人/所占之事） */
+  .card.compact { padding: 12px 14px; margin-bottom: 10px; }
+  .card.compact .card-head { margin-bottom: 9px; }
+  .card.compact .field { margin-bottom: 9px; }
+  .card.compact .field:last-of-type { margin-bottom: 0; }
+  .card.compact .field-label { margin-bottom: 5px; }
+  .card.compact .tip { font-size: 10px; margin-top: 5px; }
+  .card.compact .tabs { gap: 5px; margin-bottom: 7px; }
+  .card.compact .tab { font-size: 11.5px; padding: 4px 10px; border-radius: 8px; }
+  .card.compact .chips { gap: 6px; }
+  .card.compact .chip { font-size: 11px; padding: 4px 10px; }
+  .row-inline { display: flex; gap: 8px; align-items: center; }
+  .row-inline .input { padding: 8px 10px; }
+  .seg-inline { width: 104px; flex-shrink: 0; }
+  .seg-inline .seg-item { padding: 6px 0; font-size: 12px; }
+  .sel { flex: 1; min-width: 0; border: 1px solid var(--border); background: var(--bg-elevated); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; color: var(--text-primary); display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .sel-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sel-arrow { color: var(--text-muted); font-size: 10px; flex-shrink: 0; }
+  .sel.placeholder .sel-txt { color: var(--text-muted); }
+  .ju-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .ju-cell { text-align: center; font-size: 12.5px; padding: 7px 0; border-radius: 8px; background: var(--bg-elevated); color: var(--text-secondary); border: 1px solid transparent; }
+  .ju-cell.on { background: var(--brand-soft); color: var(--brand); font-weight: 600; }
+  .tag-default { font-size: 9.5px; color: var(--brand); border: 1px solid var(--brand); border-radius: 4px; padding: 0 4px; margin-left: 5px; vertical-align: 1px; font-weight: 600; }
+
+  /* 时间行 */
+  .time-hero { display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, var(--brand-soft), var(--bg-surface)); border: 1px solid var(--brand-soft); border-radius: 12px; padding: 14px; }
+  .time-hero .th-ico { width: 44px; height: 44px; border-radius: 12px; background: var(--brand); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .time-hero .th-main { font-size: 15px; font-weight: 700; }
+  .time-hero .th-sub { font-size: 11px; color: var(--text-secondary); margin-top: 3px; }
+  .time-hero .th-go { margin-left: auto; color: var(--brand); font-size: 12px; font-weight: 600; flex-shrink: 0; }
+  .pill-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .pill { font-size: 10.5px; background: var(--bg-elevated); color: var(--text-secondary); border-radius: 6px; padding: 4px 8px; }
+  .pill b { color: var(--brand); font-weight: 600; }
+  .pill.warn b { color: var(--summer); }
+
+  /* ---------- 九宫盘（紧凑三层：宫位头 / 星+奇仪 / 门+地支） ---------- */
+  .pan { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+  .cell { position: relative; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px; padding: 6px 7px 5px; min-height: 86px; display: flex; flex-direction: column; gap: 3px; justify-content: space-between; }
+  .cell.zf { border-color: var(--brand); background: var(--brand-soft); }
+  .cell .c-head { display: flex; align-items: baseline; gap: 4px; }
+  .cell .gong { font-size: 11px; font-weight: 700; color: var(--text-primary); }
+  .cell .dir { font-size: 8.5px; color: var(--text-muted); }
+  .cell .god { margin-left: auto; font-size: 9.5px; color: var(--autumn); font-weight: 600; }
+  .cell .c-mid { display: flex; align-items: baseline; justify-content: space-between; gap: 4px; }
+  .cell .star { font-size: 10.5px; color: var(--winter); font-weight: 600; }
+  .cell .gans { display: flex; flex-direction: column; align-items: center; gap: 0; line-height: 1.2; }
+  .cell .sky { font-size: 14px; font-weight: 700; color: var(--summer); }
+  .cell .earth { font-size: 14px; font-weight: 700; color: var(--text-primary); }
+  .cell .c-foot { display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .cell .gate { font-size: 10px; font-weight: 600; color: var(--spring); background: #e8f5ec; border-radius: 5px; padding: 1px 7px; }
+  .cell .gate.bad { color: var(--summer); background: #fbe9e7; }
+  .cell .gate.zs { outline: 1.5px solid var(--brand); color: var(--brand); }
+  .cell .branch { font-size: 9px; color: var(--text-muted); }
+  .cell .zf-badge { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); font-size: 8.5px; background: var(--brand); color: #fff; border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
+  .cell .center-note { font-size: 9px; color: var(--text-muted); }
+  .cell.mid { background: repeating-linear-gradient(45deg, #fafbfc, #fafbfc 6px, #f4f5f7 6px, #f4f5f7 12px); justify-content: center; align-items: center; gap: 4px; }
+  .cell.mid .gong { font-size: 13px; }
+  .cell.mid .star { font-size: 11px; }
+  .pan-caption { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-muted); margin-top: 8px; }
+  .pan-caption b { color: var(--brand); font-weight: 600; }
+
+  /* 概要 */
+  .sum-line { font-size: 12.5px; line-height: 2.0; color: var(--text-secondary); }
+  .sum-line b { color: var(--text-primary); }
+  .sum-line .k { display: inline-block; min-width: 88px; color: var(--text-muted); font-size: 11.5px; }
+  .tag-bad { font-size: 10px; border-radius: 5px; padding: 1px 6px; margin-left: 4px; }
+  .tag-bad.j { background: #e8f5ec; color: var(--spring); font-weight: 600; }
+  .tag-bad.x { background: #fbe9e7; color: var(--summer); font-weight: 600; }
+
+  /* 弹层 */
+  .sheet-mask { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: rgba(20,24,40,.45); display: flex; flex-direction: column; justify-content: flex-end; z-index: 20; }
+  .sheet-mask.top { justify-content: flex-start; }
+  .sheet { background: var(--bg-surface); border-radius: 20px 20px 0 0; padding: 18px 16px 22px; max-height: 86%; overflow-y: auto; }
+  .sheet::-webkit-scrollbar { width: 0; }
+  .sheet-grab { width: 40px; height: 5px; border-radius: 3px; background: var(--border); margin: 0 auto 12px; }
+  .sheet-title { font-size: 15px; font-weight: 700; text-align: center; margin-bottom: 14px; }
+  .sheet-row { margin-bottom: 14px; }
+  .sheet-row:last-child { margin-bottom: 0; }
+  .sheet-label { font-size: 11.5px; color: var(--text-muted); margin-bottom: 7px; }
+  .sheet-actions { display: flex; gap: 10px; margin-top: 16px; }
+  .sheet-actions .btn-ghost { flex: 1; }
+  .sheet-actions .btn-primary { flex: 2; }
+  .switch { position: relative; width: 40px; height: 22px; border-radius: 11px; background: var(--border); transition: .2s; flex-shrink: 0; }
+  .switch.on { background: var(--brand); }
+  .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: .2s; }
+  .switch.on::after { left: 20px; }
+  .switch-row { display: flex; align-items: center; gap: 10px; }
+  .switch-row .sw-label { font-size: 12.5px; color: var(--text-primary); }
+  .switch-row .sw-sub { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+  .switch-row .sw-text { flex: 1; }
+
+  /* 干支选择（反推） */
+  .gz-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 10px; }
+  .gz-slot { background: var(--bg-elevated); border-radius: 10px; padding: 10px 4px; text-align: center; font-size: 17px; font-weight: 700; border: 1.5px solid transparent; }
+  .gz-slot.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+  .gz-slot small { display: block; font-size: 9px; color: var(--text-muted); font-weight: 500; margin-top: 2px; }
+  .gz-opts { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin-bottom: 12px; }
+  .gz-opt { font-size: 13px; text-align: center; padding: 7px 0; background: var(--bg-elevated); border-radius: 8px; color: var(--text-secondary); border: 1px solid transparent; }
+  .gz-opt.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+
+  /* 列表 */
+  .list-item { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+  .list-item:last-child { border-bottom: none; }
+  .li-main { flex: 1; min-width: 0; }
+  .li-title { font-weight: 600; font-size: 13px; }
+  .li-sub { font-size: 10.5px; color: var(--text-muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .li-right { text-align: right; flex-shrink: 0; }
+  .li-time { font-size: 10px; color: var(--text-muted); }
+  .badge { display: inline-block; font-size: 9.5px; border-radius: 5px; padding: 2px 7px; font-weight: 600; }
+  .badge.draft { background: #fdf3e3; color: var(--autumn); }
+  .badge.saved { background: #e8f5ec; color: var(--spring); }
+  .badge.new { background: var(--brand-soft); color: var(--brand); }
+  .badge.phase2 { background: var(--bg-elevated); color: var(--text-muted); }
+
+  /* AI 对话 */
+  .chat-list { display: flex; flex-direction: column; gap: 12px; }
+  .msg { display: flex; gap: 8px; }
+  .msg .avatar { width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .msg.user { flex-direction: row-reverse; }
+  .msg.user .avatar { background: var(--bg-elevated); }
+  .msg.ai .avatar { background: var(--brand); color: #fff; }
+  .bubble { max-width: 78%; border-radius: 12px; padding: 10px 12px; font-size: 12px; line-height: 1.75; }
+  .msg.user .bubble { background: var(--brand); color: #fff; border-top-right-radius: 4px; }
+  .msg.ai .bubble { background: var(--bg-surface); color: var(--text-primary); border-top-left-radius: 4px; }
+  .bubble h5 { font-size: 12px; color: var(--brand); margin: 8px 0 4px; }
+  .bubble h5:first-child { margin-top: 0; }
+  .bubble .dim { color: var(--text-muted); font-size: 10.5px; }
+  .chat-input { display: flex; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: var(--bg-surface); border-top: 1px solid var(--border); flex-shrink: 0; }
+  .chat-input .input { flex: 1; }
+  .chat-input .send { width: 64px; background: var(--brand); color: #fff; border-radius: 10px; font-size: 13px; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+
+  /* 档案 */
+  .seg-scope { display: flex; background: var(--bg-elevated); border-radius: 10px; padding: 3px; margin-bottom: 10px; }
+  .seg-scope .seg-item { font-size: 12px; }
+  .type-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .type-bar .chip { font-size: 11px; }
+  .type-bar .chip .n { opacity: .7; font-size: 9.5px; margin-left: 2px; }
+  .group-block { margin-bottom: 12px; }
+  .group-head { display: flex; align-items: center; font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+  .group-head .cnt { font-size: 10px; color: var(--text-muted); font-weight: 500; margin-left: 6px; }
+  .group-head .star { margin-left: auto; color: var(--autumn); font-size: 13px; }
+  .arch-card { background: var(--bg-surface); border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+  .arch-card .ac-head { display: flex; align-items: baseline; margin-bottom: 6px; }
+  .arch-card .ac-name { font-size: 13px; font-weight: 700; }
+  .arch-card .ac-type { margin-left: auto; font-size: 9.5px; color: var(--brand); background: var(--brand-soft); border-radius: 5px; padding: 2px 7px; }
+  .arch-card .ac-meta { font-size: 10.5px; color: var(--text-muted); line-height: 1.7; }
+
+  /* 首页菜单示意 */
+  .home-demo { height: 100%; display: flex; flex-direction: column; }
+  .home-tabbar { display: flex; align-items: center; background: var(--bg-surface); border-bottom: 1px solid var(--border); padding: 0 12px; height: 52px; position: relative; flex-shrink: 0; }
+  .home-tab { flex-shrink: 0; min-width: 62px; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 14px; color: var(--text-muted); position: relative; }
+  .home-tab.on { color: var(--brand); font-weight: 700; }
+  .home-tab.on::after { content: ''; position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 22px; height: 4px; border-radius: 2px; background: var(--brand); }
+  .home-tab.new { color: var(--summer); font-weight: 700; }
+  .home-more { margin-left: auto; width: 44px; text-align: center; font-size: 15px; color: var(--text-muted); flex-shrink: 0; }
+  .home-body { flex: 1; padding: 18px 14px; }
+  .home-hint { background: var(--bg-surface); border-radius: 14px; padding: 18px 16px; font-size: 12px; color: var(--text-secondary); line-height: 1.9; }
+  .home-hint b { color: var(--text-primary); }
+  .home-hint .go { color: var(--brand); font-weight: 600; }
+  .callout { position: absolute; font-size: 10.5px; line-height: 1.6; background: #fff7e8; border: 1.5px dashed var(--summer); color: #8a4a2a; border-radius: 10px; padding: 8px 10px; max-width: 170px; z-index: 5; }
+  .callout b { color: var(--summer); }
+
+  /* 架构页脚说明 */
+  .notes { max-width: 1320px; margin: 48px auto 0; }
+  .notes h2 { font-size: 18px; margin-bottom: 16px; }
+  .notes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .note { background: var(--bg-surface); border-radius: 12px; padding: 18px 20px; }
+  .note h3 { font-size: 14px; margin-bottom: 10px; color: var(--brand); }
+  .note ul { list: none; }
+  .note li { font-size: 12.5px; color: var(--text-secondary); line-height: 1.9; padding-left: 14px; position: relative; }
+  .note li::before { content: "·"; position: absolute; left: 2px; color: var(--brand); font-weight: 700; }
+  .note li code { background: var(--bg-elevated); padding: 0 4px; border-radius: 3px; font-size: 11.5px; }
+  .note .p0 { color: var(--summer); font-weight: 600; }
+  .note .p1 { color: var(--autumn); font-weight: 600; }
+  .note .p2 { color: var(--text-muted); font-weight: 600; }
+  .note .data { color: var(--winter); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="doc-head">
+  <h1>奇门遁甲模块设计稿 v1<span class="todo">待确认 · 确认后才写代码</span></h1>
+  <p>
+    首页【六爻】右侧、【风水】左侧新增【奇门】菜单（sort=25，route 型直达起局页）。功能对齐 docs/奇门 参考应用与元亨利贞网排盘体系：
+    <b>起局 → 排盘 → 断局 → 归档</b> 主流程 + 局信息 / 八字反推 / 起局设置 / 起局历史 / 档案中心 辅助。
+    排盘口径默认<b>时家 · 转盘 · 拆补法 · 自动局</b>。用户名称 / 分组 / 标签完全复用档案中心既有体系（<code>divination_type=2</code>，档案页早已预留「奇门」门类）。
+    每屏标注了落库位置；盘面为<b>示例数据</b>（以 2026-10-24 09:30 起局演示），非精确排盘结果。详细方案见《奇门开发文档.md》。
+  </p>
+</div>
+
+<!-- ================= 信息架构 ================= -->
+<div class="arch">
+  <h2>信息架构<span>菜单接入 → 主流程 → 辅助入口 → 数据落点</span></h2>
+  <div class="arch-flow">
+    <div class="arch-node main">
+      <b>首页菜单【奇门】</b>
+      <span>sort=25，六爻(20)与风水(30)之间<br>route 型 → /pages/qimen/index</span>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-node">
+      <b>起局首页</b>
+      <span>起局时间（自选/反推，默认此刻）<br>所占之事 · 求测人 · 分组标签</span>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-node">
+      <b>排盘结果</b>
+      <span>九宫盘（天地人神四盘）<br>值符值使 · 吉凶格局 · 空亡驿马</span>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-node">
+      <b>AI 断局 / 保存</b>
+      <span>agent-chat 流式断局<br>保存后进档案中心</span>
+    </div>
+  </div>
+  <div class="arch-row">
+    <div class="arch-sub"><b>时间直填</b> · 自选(公/农历)/反推 · 默认此刻 · 真太阳时(城市/经度)</div>
+    <div class="arch-sub"><b>起局设置</b> · 转盘/飞盘 · 拆补/置闰 · 阴阳遁 · 局数1-9</div>
+    <div class="arch-sub"><b>八字反推</b> · 四柱 → 候选时辰</div>
+    <div class="arch-sub"><b>局信息</b> · 节气/值符值使/八宫/吉凶格/神煞</div>
+    <div class="arch-sub"><b>起局历史</b> · 草稿列表（draft=true）</div>
+    <div class="arch-sub"><b>档案中心</b> · 已有页，门类切「奇门」</div>
+    <div class="arch-sub"><b>案例库 / 多局</b> · 二期</div>
+  </div>
+  <div class="arch-legend">图例：
+    <i class="i1"></i>P0 主流程
+    <i class="i2"></i>P1 辅助
+    <i class="i3"></i>P2 二期
+  </div>
+</div>
+
+<div class="screens">
+
+  <!-- ============ 界面 1：首页菜单栏 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 1 · <b>首页菜单栏</b>（新增【奇门】）
+      <span class="db">菜单 6 → 7；奇门落 sort=25，六爻右侧、风水左侧</span>
+    </div>
+    <div class="phone">
+      <div class="home-demo">
+        <div style="height: 44px; background: var(--bg-surface);"></div>
+        <div class="home-tabbar">
+          <div class="home-tab">命理</div>
+          <div class="home-tab">六爻</div>
+          <div class="home-tab new" style="position: relative;">奇门
+            <div class="callout" style="top: 54px; left: 50%; transform: translateX(-50%);">
+              <b>新增菜单</b><br>点它直接进入<br>「奇门起局」页
+            </div>
+          </div>
+          <div class="home-tab">风水</div>
+          <div class="home-tab">看相</div>
+          <div class="home-tab">择吉</div>
+          <div class="home-tab">起名</div>
+          <div class="home-more">···</div>
+        </div>
+        <div class="home-body">
+          <div class="home-hint">
+            <b>菜单数据来源不变</b>（后端 miniapp_menu 表 + 前端兜底同步新增）：<br>
+            · 接口模式：<code>miniapp_menu</code> 新记录（code=qimen, sort=25, route → /pages/qimen/index）<br>
+            · 本地兜底：<code>src/menu/index.ts</code> DEFAULT_MENUS +1<br>
+            · 语言包：<code>menu.qimen = 奇门</code><br><br>
+            <b>溢出兼容</b>：菜单放不下时收进右侧「···」下拉，奇门入口仍可达（首页已有测量逻辑，无需改动）。<br><br>
+            <span class="go">点【奇门】→ 进入界面 2 起局首页</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 2：奇门起局页 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 2 · <b>奇门起局</b>（index）
+      <span class="db">提交时写 archive_profile（divination_type=2 草稿）</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">奇门起局</text>
+        <text class="right">历史</text>
+      </div>
+      <div class="body">
+
+        <div class="card compact">
+          <div class="card-head">
+            <text class="card-title">求测人</text>
+            <text class="head-hint">日干为求测人 · 可不填</text>
+          </div>
+          <div class="row-inline">
+            <div class="input">王女士</div>
+            <div class="seg seg-inline">
+              <text class="seg-item">男</text>
+              <text class="seg-item on">女</text>
+            </div>
+          </div>
+          <div class="tip">留空按「无名局」落库；奇门可为事而起，不强制填人</div>
+        </div>
+
+        <div class="card compact">
+          <div class="card-head">
+            <text class="card-title">所占之事</text>
+            <text class="head-hint">描述选填</text>
+          </div>
+          <div class="field">
+            <div class="field-label"><span class="req">*</span>占事类型</div>
+            <div class="row-inline">
+              <div class="sel"><span class="sel-txt">求财谋望</span><span class="sel-arrow">▾</span></div>
+              <div class="sel"><span class="sel-txt">求财</span><span class="sel-arrow">▾</span></div>
+            </div>
+            <div class="tip">两级联动选择：先选大类，小类列表随之联动更新</div>
+          </div>
+          <div class="input">与某公司的合作意向能否谈成</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">归档</text>
+            <text class="head-hint">分组 / 标签 / 备注</text>
+          </div>
+          <div class="chips">
+            <text class="chip link">分组：客户A组 ›</text>
+            <text class="chip link">标签：3 个 ›</text>
+          </div>
+          <div class="tip">备注：下周签约前再起一局对照 · 交互与命理/六爻同款（复用 group/tag 弹层组件）</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">起局时间</text>
+            <text class="head-hint">页内直填 · 默认即此刻</text>
+          </div>
+          <div class="tabs" style="margin-bottom: 10px;">
+            <text class="tab on">自选</text>
+            <text class="tab">反推 ›</text>
+          </div>
+          <div class="field">
+            <div class="field-label">历法</div>
+            <div class="seg">
+              <text class="seg-item on">公历</text>
+              <text class="seg-item">农历</text>
+            </div>
+          </div>
+          <div class="field">
+            <div class="field-label">所选时间 <text style="float: right; color: var(--brand); font-weight: 600;">此刻 ›</text></div>
+            <div class="input readonly" style="text-align: center; font-weight: 600;">2026年10月24日（星期五）09:30</div>
+          </div>
+          <div class="field">
+            <div class="field-label">起局地点</div>
+            <div class="list-item" style="border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;">
+              <div class="li-main">
+                <div class="li-title" style="font-size: 12.5px;">河北省 保定市 安国市</div>
+                <div class="li-sub">经度 115.32°E · 时差 -18.7 分钟</div>
+              </div>
+              <div class="li-right" style="color: var(--brand);">›</div>
+            </div>
+          </div>
+          <div class="field">
+            <div class="switch-row">
+              <div class="switch on"></div>
+              <div class="sw-text">
+                <div class="sw-label">真太阳时</div>
+                <div class="sw-sub">按上面所选起局地经度换算（未选地点时置灰，默认北京时间）</div>
+              </div>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom: 0;">
+            <div class="field-label">换算预览</div>
+            <div class="pill-row" style="margin-top: 0;">
+              <div class="pill">四柱 <b>丙午 戊戌 辛未 癸巳</b></div>
+              <div class="pill">局象 <b>阴遁一局</b></div>
+            </div>
+          </div>
+          <div class="tip">进入即预填当前时间，可直接起局；「此刻 ›」一键回填；无弹窗无确认，改动实时重算（纯本地计算）</div>
+        </div>
+
+        <div class="card">
+          <div class="list-item" style="padding: 4px 0;">
+            <div class="li-main">
+              <div class="li-title">起局设置</div>
+              <div class="li-sub">当前口径：时家 · 阴盘·转盘 · 拆补 · 自动局</div>
+            </div>
+            <div class="li-right" style="color: var(--brand); font-weight: 600;">展开 ⌄</div>
+          </div>
+          <div class="tip">盘式 / 定局法 / 遁局点「展开」页内直接调（阴盘·转盘为默认），无需弹层</div>
+        </div>
+
+        <button class="btn-primary">立即起局</button>
+        <div class="tip" style="text-align: center; margin-top: 8px;">起局即建档（草稿 = 起局历史），保存后才进档案</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 3：起局时间 · 农历态 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 3 · <b>起局时间 · 农历态</b>
+      <span class="db">传统用户可按农历起局；两种历法同源互换，四柱与局数实时换算</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">奇门起局</text>
+        <text class="right">历史</text>
+      </div>
+      <div class="body">
+
+        <div class="card compact" style="opacity: .35;">
+          <div class="card-head"><text class="card-title">求测人</text></div>
+          <div class="row-inline">
+            <div class="input">王女士</div>
+            <div class="seg seg-inline"><text class="seg-item">男</text><text class="seg-item on">女</text></div>
+          </div>
+        </div>
+
+        <div class="card compact" style="opacity: .35;">
+          <div class="card-head"><text class="card-title">所占之事</text></div>
+          <div class="row-inline">
+            <div class="sel">求财谋望 ▾</div>
+            <div class="sel">求财 ▾</div>
+          </div>
+          <div class="input">与某公司的合作意向能否谈成</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">起局时间</text>
+            <text class="head-hint">页内直填 · 默认即此刻</text>
+          </div>
+          <div class="tabs" style="margin-bottom: 10px;">
+            <text class="tab on">自选</text>
+            <text class="tab">反推 ›</text>
+          </div>
+
+          <div class="field">
+            <div class="field-label">历法</div>
+            <div class="seg">
+              <text class="seg-item">公历</text>
+              <text class="seg-item on">农历</text>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">所选时间 <text style="float: right; color: var(--brand); font-weight: 600;">此刻 ›</text></div>
+            <div class="input readonly" style="text-align: center; font-weight: 600;">二〇二六年 九月十五 · 巳时</div>
+            <div class="tip">农历年月日时选择（复用 bazi-lunar-picker）；与公历同源互换</div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">起局地点</div>
+            <div class="list-item" style="border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;">
+              <div class="li-main">
+                <div class="li-title" style="font-size: 12.5px;">河北省 保定市 安国市</div>
+                <div class="li-sub">经度 115.32°E · 时差 -18.7 分钟</div>
+              </div>
+              <div class="li-right" style="color: var(--brand);">›</div>
+            </div>
+            <div class="tip">三级地区选择（复用 bazi-area-picker）；也可切「直接输经度」</div>
+          </div>
+
+          <div class="field">
+            <div class="switch-row">
+              <div class="switch on"></div>
+              <div class="sw-text">
+                <div class="sw-label">真太阳时</div>
+                <div class="sw-sub">按上面所选起局地经度换算（未选地点时置灰，默认北京时间）</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="field" style="margin-bottom: 0;">
+            <div class="field-label">换算预览</div>
+            <div class="pill-row" style="margin-top: 0;">
+              <div class="pill">公历 <b>2026-10-24 09:30</b></div>
+              <div class="pill">真太阳时 <b>09:11</b></div>
+              <div class="pill">四柱 <b>辛未日 癸巳时</b></div>
+              <div class="pill">局象 <b>阴遁一局</b></div>
+            </div>
+          </div>
+          <div class="tip">农历输入自动换算公历与真太阳时；「反推 ›」因四柱输入量大仍跳独立页</div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 4：八字反推 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 4 · <b>八字（干支）反推</b>
+      <span class="db">输入四柱 → 候选时辰列表；选中回填起局页</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">八字反推</text>
+        <text class="right"></text>
+      </div>
+      <div class="body">
+        <div class="tip" style="margin-bottom: 10px;">查找范围：公元 0001 年至今（输入四柱，反查符合的起局时刻）</div>
+
+        <div class="card">
+          <div class="gz-grid">
+            <div class="gz-slot on">辛<small>日干</small></div>
+            <div class="gz-slot on">未<small>日支</small></div>
+            <div class="gz-slot on">癸<small>时干</small></div>
+            <div class="gz-slot on">巳<small>时支</small></div>
+            <div class="gz-slot">年干</div>
+            <div class="gz-slot">年支</div>
+            <div class="gz-slot">月干</div>
+            <div class="gz-slot">月支</div>
+          </div>
+          <div class="sheet-label" style="margin-bottom: 7px;">选择干支（当前选：日/时柱）</div>
+          <div class="gz-opts">
+            <div class="gz-opt">甲</div><div class="gz-opt">乙</div><div class="gz-opt">丙</div>
+            <div class="gz-opt">丁</div><div class="gz-opt on">戊</div><div class="gz-opt">己</div>
+            <div class="gz-opt">庚</div><div class="gz-opt">辛</div><div class="gz-opt">壬</div>
+            <div class="gz-opt">癸</div>
+          </div>
+          <div class="gz-opts">
+            <div class="gz-opt">子</div><div class="gz-opt">丑</div><div class="gz-opt">寅</div>
+            <div class="gz-opt">卯</div><div class="gz-opt">辰</div><div class="gz-opt">巳</div>
+            <div class="gz-opt">午</div><div class="gz-opt">未</div><div class="gz-opt">申</div>
+            <div class="gz-opt">酉</div><div class="gz-opt">戌</div><div class="gz-opt">亥</div>
+          </div>
+          <button class="btn-primary">开始反推</button>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">候选时辰</text>
+            <text class="head-hint">3 个结果</text>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">2026年10月24日 09:30 <span class="tag-bad j">最近</span></div>
+              <div class="li-sub">丙午年 戊戌月 辛未日 癸巳时 · 霜降上元阴遁一局 · 值符天任 · 值使生门</div>
+            </div>
+            <div class="li-right"><text style="color: var(--brand); font-weight: 600;">选用 ›</text></div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">2026年8月25日 09:30</div>
+              <div class="li-sub">丙午年 丙申月 辛未日 癸巳时 · 处暑上元阴遁六局</div>
+            </div>
+            <div class="li-right"><text style="color: var(--brand); font-weight: 600;">选用 ›</text></div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">2026年6月26日 09:30</div>
+              <div class="li-sub">丙午年 甲午月 辛未日 癸巳时 · 夏至上元阴遁五局</div>
+            </div>
+            <div class="li-right"><text style="color: var(--brand); font-weight: 600;">选用 ›</text></div>
+          </div>
+          <div class="tip">只推「日 + 时」两柱（缩小范围、结果更可用）；年月柱可继续收窄</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 5：起局设置（页内展开） ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 5 · <b>起局设置</b>（页内展开）
+      <span class="db">默认时家·阴盘·转盘·拆补·自动局；阳盘/飞盘可手动切换</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">奇门起局</text>
+        <text class="right">历史</text>
+      </div>
+      <div class="body" style="padding-top: 0;">
+        <div class="card" style="opacity: .35;">
+          <div class="card-head">
+            <text class="card-title">求测人</text>
+            <text class="head-hint">日干为求测人</text>
+          </div>
+          <div class="field">
+            <div class="field-label"><span class="opt">可不填</span>名称</div>
+            <div class="input readonly">王女士</div>
+          </div>
+        </div>
+        <div class="card" style="border-color: var(--brand);">
+          <div class="card-head">
+            <text class="card-title">起局设置</text>
+            <text class="head-hint" style="color: var(--brand); font-weight: 600;">收起 ⌃</text>
+          </div>
+
+          <div class="field">
+            <div class="field-label">起局类型</div>
+            <div class="chips">
+              <text class="chip on">时家</text>
+              <text class="chip lock">日家</text>
+              <text class="chip lock">分家</text>
+              <text class="chip lock">刻家</text>
+              <text class="chip lock">年家</text>
+            </div>
+            <div class="tip">仅时家可用（问事最常用）；其余置灰，二期开放</div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">盘式</div>
+            <div class="seg">
+              <text class="seg-item">阳盘·转盘</text>
+              <text class="seg-item">阳盘·飞盘</text>
+              <text class="seg-item on">阴盘·转盘<span class="tag-default">默认</span></text>
+            </div>
+            <div class="tip">「阴盘·转盘」= 道家阴盘（时家阴盘）：阳遁逆布 · 阴遁顺排，重神助与象意直读；本模块以其为默认口径</div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">定局法</div>
+            <div class="seg">
+              <text class="seg-item on">拆补法</text>
+              <text class="seg-item">置闰法</text>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">阴阳遁</div>
+            <div class="seg">
+              <text class="seg-item on">自动（按节气）</text>
+              <text class="seg-item">阳遁</text>
+              <text class="seg-item">阴遁</text>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">局数</div>
+            <div class="sel"><span class="sel-txt">自动（按节气 + 符头）</span><span class="sel-arrow">▾</span></div>
+            <div class="ju-grid">
+              <text class="ju-cell">一</text><text class="ju-cell">二</text><text class="ju-cell">三</text>
+              <text class="ju-cell">四</text><text class="ju-cell">五</text><text class="ju-cell">六</text>
+              <text class="ju-cell">七</text><text class="ju-cell">八</text><text class="ju-cell">九</text>
+            </div>
+            <div class="tip">点开为下拉九宫选局（收起态显示当前值）；手动定局用于「已知局数复盘」或流派偏好场景</div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">中五寄宫</div>
+            <div class="seg">
+              <text class="seg-item on">坤二</text>
+              <text class="seg-item">巽四</text>
+              <text class="seg-item">随身宫</text>
+            </div>
+            <div class="tip">遁排方向随盘式自动：阳盘 = 阳顺阴逆；阴盘 = 阳逆阴顺</div>
+          </div>
+
+          <div class="sheet-actions" style="margin-top: 12px;">
+            <button class="btn-ghost">恢复默认</button>
+            <button class="btn-primary">收起面板</button>
+          </div>
+        </div>
+        <button class="btn-primary">立即起局</button>
+        <div class="tip" style="text-align: center; margin-top: 8px;">起局即建档（草稿 = 起局历史），保存后才进档案</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 6：排盘结果 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 6 · <b>奇门排盘</b>（result）
+      <span class="db">九宫盘 3×3（上离下坎）；保存回写 output_data</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">奇门排盘</text>
+        <text class="right">局信息</text>
+      </div>
+      <div class="body">
+
+        <div class="card">
+          <div class="list-item" style="padding: 0 0 10px; border: none;">
+            <div class="li-main">
+              <div class="li-title">2026年10月24日（九月十五）09:30</div>
+              <div class="li-sub">王女士 · 女 · 求财（合作意向）</div>
+            </div>
+            <div class="li-right"><text style="color: var(--brand); font-size: 12px;">›</text></div>
+          </div>
+          <div class="pill-row" style="margin-top: 0;">
+            <div class="pill">四柱 <b>丙午 戊戌 辛未 癸巳</b></div>
+            <div class="pill warn">阴遁 <b>一局</b></div>
+            <div class="pill">甲子旬</div>
+          </div>
+          <div class="pill-row">
+            <div class="pill">值符 <b>天任星（艮八宫）</b></div>
+            <div class="pill">值使 <b>生门（艮八宫）</b></div>
+            <div class="pill">时家 · 阴盘转盘 · 拆补</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">奇门局 · 阴盘转盘</text>
+            <text class="head-hint">点宫看详情</text>
+          </div>
+          <div class="pan">
+            <!-- 上排：巽四 离九 坤二 -->
+            <div class="cell">
+              <div class="c-head"><span class="gong">巽四</span><span class="dir">东南</span><span class="god">六合</span></div>
+              <div class="c-mid"><span class="star">天柱星</span><span class="gans"><span class="sky">辛</span><span class="earth">丙</span></span></div>
+              <div class="c-foot"><span class="gate">伤门</span><span class="branch">辰巳</span></div>
+            </div>
+            <div class="cell">
+              <div class="c-head"><span class="gong">离九</span><span class="dir">南</span><span class="god">九天</span></div>
+              <div class="c-mid"><span class="star">天冲星</span><span class="gans"><span class="sky">丙</span><span class="earth">丙</span></span></div>
+              <div class="c-foot"><span class="gate">惊门</span><span class="branch">午</span></div>
+            </div>
+            <div class="cell">
+              <div class="c-head"><span class="gong">坤二</span><span class="dir">西南</span><span class="god">白虎</span></div>
+              <div class="c-mid"><span class="star">天芮星</span><span class="gans"><span class="sky">辛</span><span class="earth">壬</span></span></div>
+              <div class="c-foot"><span class="gate">杜门</span><span class="branch">未申</span></div>
+            </div>
+            <!-- 中排：震三 中五 兑七 -->
+            <div class="cell">
+              <div class="c-head"><span class="gong">震三</span><span class="dir">东</span><span class="god">螣蛇</span></div>
+              <div class="c-mid"><span class="star">天英星</span><span class="gans"><span class="sky">癸</span><span class="earth">癸</span></span></div>
+              <div class="c-foot"><span class="gate">景门</span><span class="branch">卯</span></div>
+            </div>
+            <div class="cell mid">
+              <span class="gong">中五</span>
+              <span class="star">丁奇</span>
+              <span class="center-note">寄坤二</span>
+            </div>
+            <div class="cell">
+              <div class="c-head"><span class="gong">兑七</span><span class="dir">西</span><span class="god">九地</span></div>
+              <div class="c-mid"><span class="star">天辅星</span><span class="gans"><span class="sky">壬</span><span class="earth">庚</span></span></div>
+              <div class="c-foot"><span class="gate">开门</span><span class="branch">酉</span></div>
+            </div>
+            <!-- 下排：艮八 坎一 乾六 -->
+            <div class="cell zf">
+              <div class="zf-badge">值符宫</div>
+              <div class="c-head"><span class="gong">艮八</span><span class="dir">东北</span><span class="god">值符</span></div>
+              <div class="c-mid"><span class="star">天任星</span><span class="gans"><span class="sky">丙</span><span class="earth">己</span></span></div>
+              <div class="c-foot"><span class="gate">生门</span><span class="branch">丑寅</span></div>
+            </div>
+            <div class="cell">
+              <div class="c-head"><span class="gong">坎一</span><span class="dir">北</span><span class="god">太阴</span></div>
+              <div class="c-mid"><span class="star">天心星</span><span class="gans"><span class="sky">己</span><span class="earth">癸</span></span></div>
+              <div class="c-foot"><span class="gate">死门</span><span class="branch">子</span></div>
+            </div>
+            <div class="cell">
+              <div class="c-head"><span class="gong">乾六</span><span class="dir">西北</span><span class="god">玄武</span></div>
+              <div class="c-mid"><span class="star">天蓬星</span><span class="gans"><span class="sky">壬</span><span class="earth">戊</span></span></div>
+              <div class="c-foot"><span class="gate">休门</span><span class="branch">戌亥</span></div>
+            </div>
+          </div>
+          <div class="pan-caption">
+            <span>盘顶为离（南）、盘底为坎（北）——古制方位，与地图相反</span>
+            <span><b>上=天盘 下=地盘</b></span>
+          </div>
+          <div class="tip" style="margin-top: 8px;">演示盘面照录参考案例同局（2026-10-24 巳时 · 时家阴盘转盘），算法以案例库金样本回归验证</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">局象概要</text>
+          </div>
+          <div class="sum-line">
+            <div><span class="k">日干（求测人）</span><b>辛 → 坤二宫</b>（天芮 · 杜门 · 白虎）</div>
+            <div><span class="k">时干（所问之事）</span><b>癸 → 震三宫</b>（天英 · 景门 · 癸+癸）<span class="tag-bad x">天网四张</span></div>
+            <div><span class="k">空亡 / 驿马</span>日空戌亥（甲子旬）· 年马申 月马申 日马巳（落巽四）时马申</div>
+            <div><span class="k">伏吟反吟</span>非伏吟局（星动门移）</div>
+          </div>
+        </div>
+
+        <div class="sheet-actions" style="margin-top: 4px;">
+          <button class="btn-primary" style="flex: 2;">AI 断局</button>
+          <button class="btn-ghost" style="flex: 1;">保存</button>
+        </div>
+        <div class="tip" style="text-align: center; margin-top: 8px;">保存到命例库后才进档案；未保存为起局历史（草稿）</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 7：局信息面板 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 7 · <b>局信息面板</b>（抽屉）
+      <span class="db">节气 / 值符值使 / 吉凶格 / 神煞 / 门户</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">奇门排盘</text>
+        <text class="right">局信息</text>
+      </div>
+      <div class="body" style="padding-top: 0;">
+        <div class="card" style="opacity: .3;">
+          <div class="pill-row"><div class="pill">四柱 <b>丙午 戊戌 辛未 癸巳</b></div><div class="pill warn">阴遁 <b>六局</b></div></div>
+          <div class="pan" style="margin-top: 10px;">
+            <div class="cell" style="min-height: 40px;"><div class="c-head"><span class="gong">巽四</span><span class="god">六合</span></div></div>
+            <div class="cell" style="min-height: 40px;"><div class="c-head"><span class="gong">离九</span><span class="god">九天</span></div></div>
+            <div class="cell" style="min-height: 40px;"><div class="c-head"><span class="gong">坤二</span><span class="god">螣蛇</span></div></div>
+            <div class="cell" style="min-height: 40px;"><div class="c-head"><span class="gong">震三</span><span class="god">太阴</span></div></div>
+            <div class="cell" style="min-height: 40px;"><div class="c-head"><span class="gong">中五</span></div></div>
+            <div class="cell" style="min-height: 40px;"><div class="c-head"><span class="gong">兑七</span><span class="god">玄武</span></div></div>
+            <div class="cell" style="min-height: 40px;"><div class="c-head"><span class="gong">艮八</span><span class="god">九地</span></div></div>
+            <div class="cell" style="min-height: 40px;"><div class="c-head"><span class="gong">坎一</span><span class="god">值符</span></div></div>
+            <div class="cell" style="min-height: 40px;"><div class="c-head"><span class="gong">乾六</span><span class="god">白虎</span></div></div>
+          </div>
+        </div>
+      </div>
+      <div class="sheet-mask">
+        <div class="sheet">
+          <div class="sheet-grab"></div>
+          <div class="sheet-title">局信息</div>
+
+          <div class="sheet-row">
+            <div class="sheet-label">节气（交节精确时刻）</div>
+            <div class="sum-line" style="font-size: 11.5px; line-height: 1.9;">
+              <div><span class="k">上一节</span>寒露 · 2026.10.08 14:29</div>
+              <div><span class="k">当令</span><b>霜降 · 2026.10.23 17:37</b>（戌月 · 上元）</div>
+              <div><span class="k">下一节</span>立冬 · 2026.11.07 17:52</div>
+            </div>
+          </div>
+
+          <div class="sheet-row">
+            <div class="sheet-label">值符值使</div>
+            <div class="sum-line" style="font-size: 11.5px; line-height: 1.9;">
+              <div><span class="k">值符</span>天任星 落 <b>艮八宫</b>（富曲 · 土 · 主富贵稳定）</div>
+              <div><span class="k">值使</span>生门 落 <b>艮八宫</b>（大吉 · 主生长财运）</div>
+            </div>
+          </div>
+
+          <div class="sheet-row">
+            <div class="sheet-label">吉凶格局（十干克应）</div>
+            <div class="list-item" style="padding: 8px 0;">
+              <div class="li-main"><div class="li-title" style="font-size: 12px;">震三宫 癸 + 癸</div><div class="li-sub">天网四张 · 凶（事有缠缚、进展迟滞）</div></div>
+              <div class="li-right"><span class="badge draft">凶格</span></div>
+            </div>
+            <div class="list-item" style="padding: 8px 0;">
+              <div class="li-main"><div class="li-title" style="font-size: 12px;">艮八宫 丙 + 己（值符宫）</div><div class="li-sub">火入勾陈 · 偏凶（防奸私隐情 · 值符可解其半）</div></div>
+              <div class="li-right"><span class="badge draft">偏凶</span></div>
+            </div>
+            <div class="list-item" style="padding: 8px 0;">
+              <div class="li-main"><div class="li-title" style="font-size: 12px;">离九宫 丙 + 丙</div><div class="li-sub">日月并行 · 偏吉（光明正大之事可为）</div></div>
+              <div class="li-right"><span class="badge saved">偏吉</span></div>
+            </div>
+            <div class="tip">按「天盘干 + 地盘干」逐宫推演；其余各宫本局无著名吉凶格</div>
+          </div>
+
+          <div class="sheet-row">
+            <div class="sheet-label">星宿神煞</div>
+            <div class="sum-line" style="font-size: 11.5px; line-height: 1.9;">
+              <div><span class="k">空亡</span>日 戌亥（甲子旬）· 时 午未（甲申旬）</div>
+              <div><span class="k">驿马</span>年马 申 · 月马 申 · 日马 巳（落巽四宫）· 时马 申</div>
+              <div><span class="k">天马 / 丁马</span>戌（月支查）· 卯（日柱查）</div>
+            </div>
+          </div>
+
+          <div class="sheet-row">
+            <div class="sheet-label">门户方位（按日干支推算 · 供择方参考）</div>
+            <div class="sum-line" style="font-size: 11.5px; line-height: 1.9;">
+              <div><span class="k">天三门</span>太冲卯在巽宫辰位（东南偏东）· 小吉未在坤宫申位（西南偏西）· 从魁酉在乾宫戌位（西北偏西）</div>
+              <div><span class="k">地四户</span>除在巽宫巳位（东南偏东）</div>
+              <div><span class="k">地私门</span>六合在巽宫辰位（东南偏东）· 太常在乾宫亥位（西北偏北）· 太阴在兑宫酉位（西）</div>
+              <div><span class="k">天马方</span>太冲方卯在巽宫辰位（东南偏东）</div>
+              <div><span class="k">亭亭白奸 / 天罡方</span>神后子在艮宫丑位（东北偏北）· 天罡辰在巽宫巳位（东南偏南）</div>
+            </div>
+          </div>
+
+          <div class="sheet-actions">
+            <button class="btn-ghost">关闭</button>
+            <button class="btn-primary">让 AI 据此断局</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 8：八宫详情 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 8 · <b>八宫详情</b>（点宫展开）
+      <span class="db">星 / 门 / 神 / 奇仪象意 + 十干克应</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">艮八宫 · 详情</text>
+        <text class="right">下一宫 ›</text>
+      </div>
+      <div class="body">
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">艮八宫 · 东北 · 土</text>
+            <text class="head-hint">值符宫 · 生门值使</text>
+          </div>
+          <div class="pill-row" style="margin-top: 0;">
+            <div class="pill">九星 <b>天任星（富曲 · 土）</b></div>
+            <div class="pill">八门 <b>生门（大吉）</b></div>
+            <div class="pill">八神 <b>值符（大吉）</b></div>
+          </div>
+          <div class="pill-row">
+            <div class="pill">天盘 <b>丙</b> + 地盘 <b>己</b></div>
+            <div class="pill">旺衰 <b>戌月土旺</b></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><text class="card-title">星 · 天任星</text><text class="head-hint">天时</text></div>
+          <div class="sum-line" style="font-size: 12px;">富曲土星，主富贵、稳定、田产、忠厚信实。旺则稳重有成，利置产求财、托付重任；衰则固执迟滞、错失良机。</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><text class="card-title">门 · 生门</text><text class="head-hint">人事</text></div>
+          <div class="sum-line" style="font-size: 12px;">大吉之门，主生长、财运、生机、开端。利求财、婚嫁、营造、出行；忌丧葬、刑狱。</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><text class="card-title">神 · 值符</text><text class="head-hint">暗助</text></div>
+          <div class="sum-line" style="font-size: 12px;">八神之首，最吉之神。主贵人、领导、正统、庇佑。所到之宫众神退伏、可解诸凶——本宫虽逢「火入勾陈」，赖此减其戾。</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><text class="card-title">丙 + 己 · 火入勾陈</text><text class="head-hint">十干克应</text></div>
+          <div class="sum-line" style="font-size: 12px;"><b>偏凶</b>。丙奇（光明 / 文书）入己土（阴暗、陷阱），主奸私邪慝、条款藏诈、口惠而实不至。与此宫「生门 + 值符」相参：大局可成，细节须防——宜落纸面、忌口头之约。</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><text class="card-title">暗干与细节</text></div>
+          <div class="sum-line" style="font-size: 12px;">
+            <div><span class="k">地支</span>丑寅（当值）</div>
+            <div><span class="k">旬空</span>戌 亥（日柱甲子旬）</div>
+            <div><span class="k">对宫</span>坤二宫（天芮 · 杜门 · 白虎）</div>
+          </div>
+        </div>
+
+        <button class="btn-ghost">将本宫发给 AI 追问</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 9：AI 断局 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 9 · <b>AI 断局</b>（chat）
+      <span class="db">首条消息携带整盘 JSON + 所占之事；结果落 archive_note</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">AI 断局</text>
+        <text class="right">新对话</text>
+      </div>
+      <div class="body">
+        <div class="chat-list">
+          <div class="msg user">
+            <div class="avatar">王</div>
+            <div class="bubble">
+              求财：与某公司的合作意向能否谈成？<br>
+              <span class="dim" style="opacity: .8; font-size: 10.5px;">奇门局 · 时家阴盘转盘 · 阴遁一局 · 值符天任艮八 · 值使生门艮八 · 日干辛坤二 · 时干癸震三</span>
+            </div>
+          </div>
+          <div class="msg ai">
+            <div class="avatar">AI</div>
+            <div class="bubble">
+              <h5>一、局势总览</h5>
+              时家阴盘奇门，阴遁一局，癸巳时起。值符天任星与值使生门同落艮八宫——星门同宫、又得八神值符照临，局象偏吉，事有可为。
+              <h5>二、用神分析</h5>
+              日干辛为求测人落坤二宫，天芮病星 + 杜门 + 白虎，主自身底气不足、多虑畏难；时干癸为所问之事落震三宫，天英 + 景门本主文书光明，然逢「癸+癸 天网四张」凶格，主条款缠缚、进展迟滞，螣蛇主反复。
+              <h5>三、吉凶判断</h5>
+              中平偏阻。值符生门在艮八宫作主根——合作大局可成；但时干宫逢天网、杜门在日干宫，过程必有一番周折：口头意向易，正式签约难，宜缓不宜急。
+              <h5>四、趋避建议</h5>
+              ① 先补自身筹码（坤二杜门：把资质、案例、数据备齐再谈）；② 签约条款逐条落纸面，警惕「丙+己 火入勾陈」的条款藏诈；③ 择生门旺相之日（艮八旺日）再谈正式合约；④ 会面宜往东北（艮八值符宫）方位。
+              <span class="dim">— 解读仅供传统文化研究参考，不构成决策依据</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="chat-input">
+        <div class="input">追问：签约时机哪天更合适？</div>
+        <div class="send">发送</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 10：起局历史 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 10 · <b>起局历史</b>（history）
+      <span class="db">pageArchives(divinationType=2, draft=true) 草稿列表</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">起局历史</text>
+        <text class="right">管理</text>
+      </div>
+      <div class="body">
+        <div class="seg-scope">
+          <text class="seg-item on">起局历史</text>
+          <text class="seg-item">已保存</text>
+        </div>
+        <div class="card">
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">无名局 <span class="badge draft">草稿</span></div>
+              <div class="li-sub">阴遁一局 · 甲子旬 · 值符天任 · 09:30 起局</div>
+            </div>
+            <div class="li-right"><div class="li-time">10-24</div></div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">王女士 · 求财 <span class="badge draft">草稿</span></div>
+              <div class="li-sub">阴遁一局 · 值使生门 · 合作意向 · 09:30 起局</div>
+            </div>
+            <div class="li-right"><div class="li-time">10-24</div></div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">李先生 · 出行 <span class="badge draft">草稿</span></div>
+              <div class="li-sub">阴遁三局 · 值符天英 · 出差方位 · 昨天 14:05</div>
+            </div>
+            <div class="li-right"><div class="li-time">10-23</div></div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">无名局 <span class="badge draft">草稿</span></div>
+              <div class="li-sub">阴遁五局 · 值符天芮 · 前天 21:40</div>
+            </div>
+            <div class="li-right"><div class="li-time">10-22</div></div>
+          </div>
+        </div>
+        <div class="tip">起局即建档（未保存 = 草稿）；点条目回看排盘；「已保存」的档案去档案中心查看</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 11：档案中心-奇门 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 11 · <b>档案中心 · 奇门</b>（已有页）
+      <span class="db">TYPE_LABEL 早已预留「2=奇门」；本页零改动</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">档案</text>
+        <text class="right">管理</text>
+      </div>
+      <div class="body">
+        <div class="input readonly" style="margin-bottom: 10px;">搜索档案 / 名称 / 占事…</div>
+        <div class="seg-scope">
+          <text class="seg-item on">我保存的</text>
+          <text class="seg-item">起局历史</text>
+        </div>
+        <div class="type-bar">
+          <text class="chip">八字 <span class="n">12</span></text>
+          <text class="chip on">奇门 <span class="n">3</span></text>
+          <text class="chip">大六壬</text>
+          <text class="chip">紫微</text>
+          <text class="chip">六爻 <span class="n">8</span></text>
+          <text class="chip">梅花</text>
+        </div>
+
+        <div class="group-block">
+          <div class="group-head">客户A组 <span class="cnt">2</span><span class="star">★</span></div>
+          <div class="arch-card">
+            <div class="ac-head"><span class="ac-name">王女士 · 求财</span><span class="ac-type">奇门</span></div>
+            <div class="ac-meta">2026-10-24 09:30 · 阴遁一局 · 值符天任艮八 · AI 断局 1 次<br>标签：合作意向 · 已保存</div>
+          </div>
+          <div class="arch-card">
+            <div class="ac-head"><span class="ac-name">李先生 · 出行</span><span class="ac-type">奇门</span></div>
+            <div class="ac-meta">2026-10-23 14:05 · 阴遁三局 · 值符天英 · AI 断局 2 次<br>标签：出差方位 · 已保存</div>
+          </div>
+        </div>
+
+        <div class="group-block">
+          <div class="group-head">未分组 <span class="cnt">1</span></div>
+          <div class="arch-card">
+            <div class="ac-head"><span class="ac-name">无名局</span><span class="ac-type">奇门</span></div>
+            <div class="ac-meta">2026-10-22 21:40 · 阴遁五局 · 值符天芮<br>标签：— · 已保存</div>
+          </div>
+        </div>
+        <div class="tip">分组跨门类共享；切「奇门」门类即看奇门档案——档案中心无需改动</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 12：案例库（二期） ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 12 · <b>案例库</b>（二期 P2）
+      <span class="db">AI 断局案例归档与回看；多局对比同期规划</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">奇门案例</text>
+        <text class="right">筛选</text>
+      </div>
+      <div class="body">
+        <div class="type-bar">
+          <text class="chip on">全部</text>
+          <text class="chip">求财谋望</text>
+          <text class="chip">感情婚姻</text>
+          <text class="chip">工作事业</text>
+          <text class="chip">出行寻人</text>
+          <text class="chip">健康杂事</text>
+        </div>
+        <div class="arch-card">
+          <div class="ac-head"><span class="ac-name">合作签约 · 成</span><span class="ac-type">案例</span></div>
+          <div class="ac-meta">2026-10-24 · 阴遁一局 · 值符生门同宫艮八，先阻后成——与 AI 判断一致<br><span class="badge saved">已反馈验证</span></div>
+        </div>
+        <div class="arch-card">
+          <div class="ac-head"><span class="ac-name">求职面试 · 未成</span><span class="ac-type">案例</span></div>
+          <div class="ac-meta">2026-10-18 · 阴遁二局 · 用神逢空，音信杳然——应期未到<br><span class="badge draft">待验证</span></div>
+        </div>
+        <div class="arch-card">
+          <div class="ac-head"><span class="ac-name">寻物 · 东南</span><span class="ac-type">案例</span></div>
+          <div class="ac-meta">2026-10-11 · 阴遁一局 · 天英星照应震三，果于东南柜中寻得<br><span class="badge saved">已反馈验证</span></div>
+        </div>
+        <div class="card" style="background: var(--bg-elevated); border-style: dashed;">
+          <div class="card-title" style="font-size: 13px; margin-bottom: 8px;">多局对比（同期规划）</div>
+          <div class="sum-line" style="font-size: 11.5px;">同一时刻并排「转盘 / 飞盘」「拆补 / 置闰」两口径；或多事件各起一局横向对照，看局与局的呼应关系。</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- ================= 设计说明 ================= -->
+<div class="notes">
+  <h2>设计说明（对应《奇门开发文档.md》）</h2>
+  <div class="notes-grid">
+    <div class="note">
+      <h3>① 菜单接入（4 处小改动）</h3>
+      <ul>
+        <li>前端兜底 <code>src/menu/index.ts</code>：DEFAULT_MENUS +1，<code>sort=25</code>，route → <code>/pages/qimen/index</code></li>
+        <li>首页 <code>pages/index/index.vue</code>：MENU_ROUTES + <code>qimen</code>；featureDesc + 描述</li>
+        <li>语言包：<code>menu.qimen = 奇门</code>（zh-CN / zh-TW / en 三份）</li>
+        <li>后端 <code>miniapp_menu</code> 表：新增 qimen 记录（SQL 种子，agent-sys 库）</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h3>② 页面清单与优先级</h3>
+      <ul>
+        <li><span class="p0">P0</span> 起局 index · 排盘 result · AI 断局 chat · 起局历史 history</li>
+        <li><span class="p1">P1</span> 八字反推 reverse · 起局设置（页内展开，非弹层）</li>
+        <li><span class="p2">P2</span> 案例库 cases · 多局对比 duo</li>
+        <li>起局页顺序：求测人 → 所占之事 → 归档 → 起局时间 → 起局设置（摘要行，点「展开」页内展开）</li>
+        <li>求测人卡：名称输入 + 性别分段并排一行；所占之事卡：占事类型 = <b>大类/小类两个联动下拉框</b>（先选大类、小类随之联动），描述为单行输入</li>
+        <li>起局时间<b>页内直填</b>（无弹窗、无确认、改完即算）：<b>「此刻」tab 已取消</b>——自选态默认预填当前时间，进入即可起局；「所选时间」行右侧「此刻 ›」一键回填；仅「反推 ›」跳独立页；先选<b>起局地点</b>（三级地区/经度），后才可开<b>真太阳时</b>（按该地经度换算；未选地点置灰）</li>
+        <li>起局设置：局数手动 = <b>下拉九宫选局</b>（收起态一行「自动 ▾」），非 chips 平铺</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h3>③ 用户名称 / 分组 / 标签（需求 3）</h3>
+      <ul>
+        <li><span class="data">数据</span> 完全复用档案中心：<code>archive_profile</code>（divination_type=<b>2</b>）+ <code>archive_group</code> + <code>archive_tag</code> + remark</li>
+        <li><span class="data">组件</span> 直接复用 <code>bazi-group-dialog</code> / <code>bazi-tag-dialog</code>，交互与命理/六爻一致</li>
+        <li><span class="data">口径</span> 起局即建档（草稿=历史）；保存回写 output_data 后才进档案</li>
+        <li>名称可空（「无名局」）；奇门为事而起，不强制填人</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h3>④ 排盘口径（默认）</h3>
+      <ul>
+        <li>默认 <b>时家 · 阴盘·转盘</b>（道家阴盘）· 拆补 · 阴阳遁/局数自动；阳盘·转盘 / 阳盘·飞盘可手动切换</li>
+        <li><b>阴盘定局规则（已从参考案例反推并验证 11/11）</b>：符头（甲/己日）定元——找当日之前最近的符头 F，距 0-4 日元：floor(距/5)=0上/1中/2下（≥5 日则接气取之后第一个符头起上元）；基数=节气三元局数；丑时=基数，逐时辰递进、逾九循一；方向由符头与交节先后定：<b>符头在交节前（超神）→ 顺进，交节当天或之后（接气/正授）→ 逆进</b></li>
+        <li>盘式三维度：阳盘转盘 / 阳盘飞盘 / 阴盘转盘（遁排方向随盘式自动切换）</li>
+        <li>历法：lunar-typescript（节气精确到分）；四柱以立春/节令/23:00 换日为界</li>
+        <li>中五宫寄坤二；天禽随天芮；真太阳时复用命理同款（城市三级 / 经度）</li>
+        <li><b>九宫盘紧凑三层布局</b>（自 5 层压缩，全盘高度约降 25%，界面 6 一屏同览盘面+概要）：头层 宫名·方位+八神胶囊 ｜ 中层 九星 + 奇仪<b>竖排两行（上=天盘、下=地盘，均大号；天盘红色、地盘黑色）</b>——与参考 App 一致的阅读顺序，断局时两干并看无主次误导 ｜ 底层 八门（吉绿/凶红胶囊）+ 地支</li>
+        <li><b>布局选型</b>：卡片式（层次分区+色彩语义+可点宫）优于参考 App 文本式（密度高但初学门槛高），但<b>干支排布吸收参考 App 的竖排式</b>（上=天盘、下=地盘，与古法阅读顺序一致，断局时两干并看无主次误导）；文本式保留为 P2「长图分享/文本模式」形态</li>
+        <li>引擎纯前端计算（utils/qimen/），与六爻引擎同范式，自测脚本 <code>_qm_engine_test.mjs</code></li>
+      </ul>
+    </div>
+    <div class="note">
+      <h3>④-b 案例库金样本与算法验证</h3>
+      <ul>
+        <li><code>docs/奇门案例/</code>（49 张截图）= 参考 App 的真实盘面，作为引擎<b>金样本回归集</b>：每张提取 四柱/节气/局数/值符/值使/九宫全量 后与引擎输出逐字段比对</li>
+        <li>已验证样本（阴盘·转盘）：2026-10-24 九个时辰（丑6/寅7/辰9/巳1/午2/未3/申4/酉5/戌6）、2024-08-12 辰时八局、2024-08-23 酉时二局——局数 11/11 全中</li>
+        <li>待拟合项：值符星/值使门的逐时辰递进起点（各日期不同，午时边界有重复异常）；时辰递进方向的完整规则（当前假说「超神顺/接气逆」3/3 成立，样本仍少）；飞盘/茅山/日家等其他盘式</li>
+        <li>界面 6 演示盘面即照录案例同局（2026-10-24 巳时·阴遁一局），确保设计与参考一致</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h3>⑤ AI 断局（agent-platform）</h3>
+      <ul>
+        <li><b>后端边界</b>：AI 相关（agent + skill 编排、模型调用）全部在 <b>agent-platform</b>；小程序其余后端（档案/菜单/分组标签）在 <b>miniapp 服务</b>（agent-cloud-mini）</li>
+        <li>skill 候选 5+：mingpan（MCP，官方远程）、kinqimen（Python 引擎，交叉验证）、衍象坊 tword-divination（远程 MCP）、觉山排盘 MCP（真太阳时）、qimen-dunjia skill（Numerologist/fatecat）——接入前需联调评估，预计选 3 个</li>
+        <li><code>config.json</code> 新增 <code>qimen</code> 段：configs[] 多组配置，每组 = agent + 可选 skill；<b>第一组无效（skill 调用失败/超时/返回异常）自动降级下一组；均无 skill 则纯 agent 解读</b>（盘面由本模块引擎算好后注入 prompt）</li>
+        <li>复用 agent-chat 组件；首条消息注入整盘 JSON + 所占之事 + 求测人；结果落 <code>archive_note</code>（type=3）</li>
+        <li>排盘结果页操作区：<b>AI 断局（主按钮）左置</b>、保存（次级）右置——主操作先行，与起局页底部主按钮动线一致</li>
+      </ul>
+    </div>
+    <div class="note">
+      <h3>⑥ 验收要点（编码前确认，编码后逐条验证）</h3>
+      <ul>
+        <li>菜单 7 项顺序正确；奇门在六爻右、风水左；溢出下拉可达</li>
+        <li>起局 / 自选时间 / 真太阳时（先选地点后换算）/ 九宫盘渲染 / 点宫详情</li>
+        <li><b>引擎与案例库金样本逐字段回归（局数/值符值使/九宫）</b></li>
+        <li>名称 / 分组 / 标签落库；草稿与保存态正确分流</li>
+        <li>AI 断局流式返回；多组降级生效；命理、六爻无回归；verify.ps1 全绿</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

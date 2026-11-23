@@ -1,0 +1,95 @@
+{
+ "hua": {
+  "total": 4096,
+  "fail": 0,
+  "samples": []
+ },
+ "yong": [
+  {
+   "type": "情感婚姻",
+   "gender": "male",
+   "expect": "妻财",
+   "got": "妻财",
+   "ok": true
+  },
+  {
+   "type": "情感婚姻",
+   "gender": "female",
+   "expect": "官鬼",
+   "got": "官鬼",
+   "ok": true
+  },
+  {
+   "type": "财运事业",
+   "gender": "male",
+   "expect": "妻财",
+   "got": "妻财",
+   "ok": true
+  },
+  {
+   "type": "健康家宅",
+   "gender": "female",
+   "expect": "子孙",
+   "got": "子孙",
+   "ok": true
+  },
+  {
+   "type": "出行寻访",
+   "gender": "male",
+   "expect": "父母",
+   "got": "父母",
+   "ok": true
+  },
+  {
+   "type": "特殊杂占",
+   "gender": "female",
+   "expect": "兄弟",
+   "got": "兄弟",
+   "ok": true
+  }
+ ],
+ "zi": [
+  {
+   "date": "2025-04-20",
+   "h": 22,
+   "ours": "己未",
+   "ref": "己未",
+   "same": true
+  },
+  {
+   "date": "2025-04-20",
+   "h": 23,
+   "ours": "庚申",
+   "ref": "庚申",
+   "same": true
+  },
+  {
+   "date": "2025-04-21",
+   "h": 0,
+   "ours": "庚申",
+   "ref": "庚申",
+   "same": true
+  },
+  {
+   "date": "2025-06-15",
+   "h": 22,
+   "ours": "乙卯",
+   "ref": "乙卯",
+   "same": true
+  },
+  {
+   "date": "2025-06-15",
+   "h": 23,
+   "ours": "丙辰",
+   "ref": "丙辰",
+   "same": true
+  },
+  {
+   "date": "2025-06-16",
+   "h": 0,
+   "ours": "丙辰",
+   "ref": "丙辰",
+   "same": true
+  }
+ ]
+}

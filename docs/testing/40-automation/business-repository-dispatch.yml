@@ -1,0 +1,56 @@
+# Copy this workflow into each business repository as
+# .github/workflows/notify-agent-model.yml.
+#
+# Configure AGENT_MODEL_DISPATCH_TOKEN as a repository secret with permission
+# to dispatch workflows in RingoYonghao/agent-model-workspace.
+name: notify-agent-model
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Dispatch pull request validation
+        if: github.event_name == 'pull_request'
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.AGENT_MODEL_DISPATCH_TOKEN }}
+          repository: RingoYonghao/agent-model-workspace
+          event-type: business-repo-changed
+          client-payload: >-
+            {"repository":"${{ github.event.repository.name }}",
+             "ref":"${{ github.event.pull_request.head.sha }}",
+             "profile":"pr"}
+
+      - name: Dispatch main branch validation
+        if: github.event_name == 'push'
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.AGENT_MODEL_DISPATCH_TOKEN }}
+          repository: RingoYonghao/agent-model-workspace
+          event-type: business-repo-changed
+          client-payload: >-
+            {"repository":"${{ github.event.repository.name }}",
+             "ref":"${{ github.sha }}",
+             "profile":"merge"}
+
+      - name: Dispatch manual validation
+        if: github.event_name == 'workflow_dispatch'
+        uses: peter-evans/repository-dispatch@v3
+        with:
+          token: ${{ secrets.AGENT_MODEL_DISPATCH_TOKEN }}
+          repository: RingoYonghao/agent-model-workspace
+          event-type: business-repo-changed
+          client-payload: >-
+            {"repository":"${{ github.event.repository.name }}",
+             "ref":"${{ github.sha }}",
+             "profile":"pr"}

@@ -1,0 +1,38 @@
+{
+  "trueSolarOffset": -8,
+  "place": "杭州",
+  "solarText": "2026-11-05 09:20",
+  "lunarText": "九月十六",
+  "pillars": ["丙午", "戊戌", "甲申", "己巳"],
+  "method": "贼克法",
+  "keti": "重审课",
+  "ju": 3,
+  "jiang": "卯",
+  "jiangName": "太冲",
+  "shi": "巳",
+  "shiName": "太乙",
+  "zhouYe": "昼",
+  "guiRen": "丑",
+  "xunShou": "甲",
+  "xunKong": "午未",
+  "shenSha": { "yiMa": "申", "dingMa": "亥" },
+  "benMing": "申",
+  "xingNian": "子",
+  "xuSui": 35,
+  "siKe": [
+    { "up": "辰", "low": "巳", "jiang": "勾", "type": "克" },
+    { "up": "未", "low": "辰", "jiang": "龙", "type": "比" },
+    { "up": "戌", "low": "未", "jiang": "虎", "type": "贼" },
+    { "up": "丑", "low": "戌", "jiang": "玄", "type": "比" }
+  ],
+  "sanChuan": [
+    { "kong": false, "dun": "甲", "zhi": "午", "jiang": "贵", "liuQin": "子孙", "gong": "未" },
+    { "kong": true, "dun": "乙", "zhi": "酉", "jiang": "后", "liuQin": "官鬼", "gong": "午" },
+    { "kong": false, "dun": "丙", "zhi": "子", "jiang": "阴", "liuQin": "父母", "gong": "戌" }
+  ],
+  "pan": [
+    { "gong": "子", "tian": "午", "jiang": "贵" },
+    { "gong": "丑", "tian": "未", "jiang": "蛇" },
+    { "gong": "寅", "tian": "申", "jiang": "雀" }
+  ]
+}

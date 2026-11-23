@@ -1,0 +1,40 @@
+{
+  "dayGanZhi": "甲申",
+  "xunKong": "午未",
+  "gzYear": "丙午",
+  "gzMonth": "戊戌",
+  "gzHour": "己巳",
+  "monthZhi": "戌",
+  "benGuaName": "天山遁",
+  "benGongName": "乾",
+  "gongWuXing": "金",
+  "bianGuaName": "天火同人",
+  "bianGongName": "离",
+  "huGuaName": "天风姤",
+  "shiPosition": 2,
+  "yingPosition": 5,
+  "yongShen": "官鬼",
+  "guaGe": "chong",
+  "guaShen": "午",
+  "shenSha": [
+    { "name": "驿马", "zhi": ["申"] },
+    { "name": "桃花", "zhi": ["酉"] }
+  ],
+  "rows": [
+    {
+      "positionName": "上爻", "liuShen": "玄武", "benLiuQin": "父母", "benGanZhi": "壬戌",
+      "shi": false, "ying": false, "moving": false,
+      "bianGanZhi": "壬戌", "bianLiuQin": "父母", "yuePo": true
+    },
+    {
+      "positionName": "五爻", "liuShen": "白虎", "benLiuQin": "兄弟", "benGanZhi": "壬申",
+      "shi": false, "ying": true, "moving": true,
+      "bianGanZhi": "己未", "bianLiuQin": "兄弟"
+    },
+    {
+      "positionName": "初爻", "liuShen": "青龙", "benLiuQin": "官鬼", "benGanZhi": "丙辰",
+      "shi": true, "ying": false, "moving": false,
+      "fuShen": true, "fuShenLiuQin": "妻财", "fuShenGanZhi": "甲寅"
+    }
+  ]
+}

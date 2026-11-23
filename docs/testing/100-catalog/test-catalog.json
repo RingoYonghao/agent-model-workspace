@@ -1,0 +1,403 @@
+{
+  "version": 1,
+  "features": {
+    "auth.email-code": {
+      "description": "会员邮箱验证码登录和错误处理",
+      "criticality": "P0",
+      "routes": ["/bazi"],
+      "apis": [
+        "/admin-api/bff/auth/member/send-email-code",
+        "/admin-api/bff/auth/member/email-code-login"
+      ],
+      "tables": ["system_email_code"],
+      "playwrightTags": ["@feature:auth.email-code"],
+      "manualScenarioIds": ["auth.email-code.real-mail"],
+      "fastTests": [
+        "agent-hlw-web/packages/auth/src/bff-session.spec.ts"
+      ],
+      "backendTests": [
+        {
+          "name": "gateway-bff-auth",
+          "workingDirectory": "agent-cloud-mini",
+          "arguments": [
+            "-o",
+            "-B",
+            "-pl",
+            "yudao-gateway",
+            "-am",
+            "-Dtest=BffAuthControllerTest",
+            "-Dsurefire.failIfNoSpecifiedTests=false",
+            "test"
+          ]
+        },
+        {
+          "name": "system-email-code",
+          "workingDirectory": "agent-cloud-mini",
+          "arguments": [
+            "-o",
+            "-B",
+            "-pl",
+            "yudao-module-system/yudao-module-system-server",
+            "-am",
+            "-Dtest=AuthEmailCodeServiceTest",
+            "-Dsurefire.failIfNoSpecifiedTests=false",
+            "test"
+          ]
+        }
+      ],
+      "tests": [
+        "agent-hlw-web/apps/pc/e2e/fullstack/bff-auth-business-error.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/email-code-login.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/manual-email-real.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/tenant-channel-auth.spec.ts",
+        "agent-hlw-web/packages/auth/src/bff-session.spec.ts"
+      ]
+    },
+    "auth.channel": {
+      "description": "管理端和会员端访问渠道解析与隔离",
+      "criticality": "P0",
+      "routes": ["/bazi"],
+      "apis": ["/admin-api/system/tenant-channel/resolve-host"],
+      "tables": [
+        "system_tenant_channel",
+        "system_tenant_channel_auth"
+      ],
+      "playwrightTags": ["@feature:auth.channel"],
+      "tests": [
+        "agent-hlw-web/apps/pc/e2e/fullstack/tenant-channel-auth.spec.ts"
+      ]
+    },
+    "auth.sms": {
+      "description": "会员真实短信验证码登录",
+      "criticality": "P0",
+      "routes": ["/bazi"],
+      "apis": ["/admin-api/bff/auth/send-sms-code"],
+      "tables": [],
+      "playwrightTags": ["@feature:auth.sms"],
+      "deterministicE2E": false,
+      "manualScenarioIds": ["sms.real-code"],
+      "fastTests": [
+        "agent-hlw-web/apps/pc/src/auth/action-gate.spec.ts",
+        "agent-hlw-web/apps/pc/src/auth/auth-methods.spec.ts"
+      ],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/auth/action-gate.spec.ts",
+        "agent-hlw-web/apps/pc/src/auth/auth-methods.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/manual-sms-real.spec.ts"
+      ]
+    },
+    "auth.member-password": {
+      "description": "会员首次设置、登录后修改、忘记密码和运维重置密码",
+      "criticality": "P0",
+      "routes": ["/login", "/account/profile"],
+      "apis": [
+        "/app-api/member/user/update-password",
+        "/app-api/member/user/reset-password",
+        "/admin-api/member/user/reset-password",
+        "/app-api/member/auth/send-sms-code",
+        "/app-api/member/auth/send-email-code"
+      ],
+      "tables": ["member_user", "member_user_credential", "system_email_code"],
+      "playwrightTags": ["@feature:auth.member-password"],
+      "fastTests": [
+        "agent-hlw-web/packages/auth/src/bff-session.spec.ts",
+        "agent-hlw-web/packages/auth/src/member-session.spec.ts"
+      ],
+      "backendTests": [
+        {
+          "name": "member-password-service",
+          "workingDirectory": "agent-cloud-mini",
+          "arguments": [
+            "-o",
+            "-B",
+            "-pl",
+            "yudao-module-member/yudao-module-member-server",
+            "-am",
+            "-Dtest=MemberUserServiceImplTest",
+            "-Dsurefire.failIfNoSpecifiedTests=false",
+            "test"
+          ]
+        }
+      ],
+      "tests": [
+        "agent-hlw-web/apps/pc/e2e/fullstack/member-password-reset.spec.ts",
+        "agent-hlw-web/packages/auth/src/bff-session.spec.ts",
+        "agent-hlw-web/packages/auth/src/member-session.spec.ts"
+      ]
+    },
+    "archive": {
+      "description": "会员档案收藏和租户隔离",
+      "criticality": "P0",
+      "routes": ["/account/records", "/account/favorites"],
+      "apis": ["/app-api/miniapp/archive"],
+      "tables": ["archive_record", "archive_favorite"],
+      "playwrightTags": ["@feature:archive"],
+      "fastTests": [
+        "agent-hlw-web/apps/pc/src/archive/api.spec.ts"
+      ],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/archive/api.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/archive-favorite.spec.ts"
+      ]
+    },
+    "portal.public": {
+      "description": "匿名公开页面与动作级登录门禁",
+      "criticality": "P1",
+      "routes": ["/", "/bazi"],
+      "apis": [],
+      "tables": [],
+      "playwrightTags": ["@feature:portal.public"],
+      "fastTests": [
+        "agent-hlw-web/apps/pc/src/ui/registry/module-registry.spec.ts",
+        "agent-hlw-web/apps/pc/src/ui/registry/manifests.spec.ts"
+      ],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/ui/registry/module-registry.spec.ts",
+        "agent-hlw-web/apps/pc/src/ui/registry/manifests.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/public-access.spec.ts"
+      ]
+    },
+    "portal.support": {
+      "description": "首页、登录页、站点内容页、分享查看页、权限提示和会员页面登录门禁",
+      "criticality": "P1",
+      "routes": [
+        "/home",
+        "/login",
+        "/no-access",
+        "/unavailable",
+        "/:pathMatch(.*)*",
+        "/account/profile",
+        "/account/settings",
+        "/settings",
+        "/methodology",
+        "/privacy",
+        "/terms",
+        "/contact",
+        "/feedback",
+        "/share/:token"
+      ],
+      "apis": [],
+      "tables": [],
+      "playwrightTags": ["@feature:portal.support"],
+      "fastTests": [
+        "agent-hlw-web/apps/pc/src/ui/registry/module-registry.spec.ts",
+        "agent-hlw-web/apps/pc/src/ui/registry/manifests.spec.ts"
+      ],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/ui/registry/module-registry.spec.ts",
+        "agent-hlw-web/apps/pc/src/ui/registry/manifests.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/portal-support.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/share-view.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/account-profile.spec.ts"
+      ]
+    },
+    "auth.oauth": {
+      "description": "第三方登录回调进入页面及缺参恢复",
+      "criticality": "P1",
+      "routes": ["/oauth/callback/:provider"],
+      "apis": [],
+      "tables": [],
+      "playwrightTags": ["@feature:auth.oauth"],
+      "manualScenarioIds": ["oauth.real-provider"],
+      "fastTests": [
+        "agent-hlw-web/apps/pc/src/auth/action-gate.spec.ts",
+        "agent-hlw-web/apps/pc/src/auth/auth-methods.spec.ts"
+      ],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/auth/action-gate.spec.ts",
+        "agent-hlw-web/apps/pc/src/auth/auth-methods.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/oauth-callback.spec.ts"
+      ]
+    },
+    "ai.skill": {
+      "description": "真实 AI 技能调用",
+      "criticality": "P1",
+      "routes": ["/bazi"],
+      "apis": ["/open/v1/skills/bazi/invoke"],
+      "tables": [],
+      "playwrightTags": ["@feature:ai.skill"],
+      "deterministicE2E": false,
+      "manualScenarioIds": ["ai.skill.real-llm"],
+      "fastTests": [
+        "agent-hlw-web/apps/pc/src/ai/skill-chat.spec.ts"
+      ],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/ai/skill-chat.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/real-llm-skill.spec.ts"
+      ]
+    },
+    "bazi.core": {
+      "description": "八字公开排盘页、四柱规则和档案保存入口",
+      "criticality": "P1",
+      "routes": ["/bazi", "/bazi/chat"],
+      "apis": [],
+      "tables": [],
+      "playwrightTags": ["@feature:bazi.core"],
+      "fastTests": [
+        "agent-hlw-web/packages/domain/src/bazi/relations.spec.ts",
+        "agent-hlw-web/packages/domain/src/calendar/usecase/bazi-detail.spec.ts",
+        "agent-hlw-web/apps/pc/src/modules/bazi/composables/use-archive-save.spec.ts"
+      ],
+      "tests": [
+        "agent-hlw-web/packages/domain/src/bazi/relations.spec.ts",
+        "agent-hlw-web/packages/domain/src/calendar/usecase/bazi-detail.spec.ts",
+        "agent-hlw-web/apps/pc/src/modules/bazi/composables/use-archive-save.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/divination-public.spec.ts"
+      ]
+    },
+    "liuyao.core": {
+      "description": "六爻公开起卦页和卦象规则",
+      "criticality": "P1",
+      "routes": ["/liuyao", "/liuyao/chat", "/liuyao/history"],
+      "apis": [],
+      "tables": [],
+      "playwrightTags": ["@feature:liuyao.core"],
+      "fastTests": [
+        "agent-hlw-web/apps/pc/src/modules/liuyao/lib/chart.spec.ts"
+      ],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/modules/liuyao/lib/chart.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/divination-public.spec.ts"
+      ]
+    },
+    "qimen.core": {
+      "description": "奇门公开起局页和基础常量",
+      "criticality": "P1",
+      "routes": ["/qimen", "/qimen/chat", "/qimen/history"],
+      "apis": [],
+      "tables": [],
+      "playwrightTags": ["@feature:qimen.core"],
+      "fastTests": [
+        "agent-hlw-web/apps/pc/src/modules/qimen/lib/constants.spec.ts"
+      ],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/modules/qimen/lib/constants.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/divination-public.spec.ts"
+      ]
+    },
+    "ziwei.core": {
+      "description": "紫微公开排盘页、运限推导和档案还原",
+      "criticality": "P1",
+      "routes": ["/ziwei", "/ziwei/chat", "/ziwei/history"],
+      "apis": [],
+      "tables": [],
+      "playwrightTags": ["@feature:ziwei.core"],
+      "fastTests": [
+        "agent-hlw-web/apps/pc/src/modules/ziwei/lib/horoscope.spec.ts",
+        "agent-hlw-web/apps/pc/src/modules/ziwei/lib/derivation.spec.ts",
+        "agent-hlw-web/apps/pc/src/modules/ziwei/lib/archive.spec.ts"
+      ],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/modules/ziwei/lib/horoscope.spec.ts",
+        "agent-hlw-web/apps/pc/src/modules/ziwei/lib/derivation.spec.ts",
+        "agent-hlw-web/apps/pc/src/modules/ziwei/lib/archive.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/divination-public.spec.ts"
+      ]
+    },
+    "daliuren.core": {
+      "description": "大六壬公开起课页和基础常量",
+      "criticality": "P1",
+      "routes": ["/daliuren", "/daliuren/chat", "/daliuren/history"],
+      "apis": [],
+      "tables": [],
+      "playwrightTags": ["@feature:daliuren.core"],
+      "fastTests": [
+        "agent-hlw-web/apps/pc/src/modules/daliuren/lib/constants.spec.ts"
+      ],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/modules/daliuren/lib/constants.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/fullstack/divination-public.spec.ts"
+      ]
+    },
+    "web.quality": {
+      "description": "Web 视觉回归、无障碍和长时间稳定性",
+      "criticality": "P0",
+      "routes": [],
+      "apis": [],
+      "tables": [],
+      "playwrightTags": ["@feature:web.quality"],
+      "tests": [
+        "agent-hlw-web/apps/pc/e2e/quality/visual.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/quality/accessibility.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/quality/soak.spec.ts"
+      ],
+      "nightlyTests": [
+        {
+          "name": "web-quality",
+          "workingDirectory": "agent-hlw-web",
+          "tool": "pnpm",
+          "arguments": ["--filter", "@hlw/pc", "e2e:quality"]
+        }
+      ]
+    },
+    "divination.sidecar": {
+      "description": "五门术数 Sidecar 冒烟、对拍和边界验证",
+      "criticality": "P1",
+      "routes": [],
+      "apis": [],
+      "tables": [],
+      "nightlyTests": [
+        {
+          "name": "sidecar-five-modules",
+          "workingDirectory": "agent-miniapp",
+          "tool": "npm",
+          "arguments": ["run", "sidecar:verify"]
+        }
+      ]
+    },
+    "admin.console": {
+      "description": "YuDao 管理后台静态检查、类型检查和生产构建",
+      "criticality": "P1",
+      "routes": [],
+      "apis": [],
+      "tables": [],
+      "nightlyTests": [
+        {
+          "name": "admin-icons",
+          "workingDirectory": "agent-sys-web",
+          "tool": "pnpm",
+          "arguments": ["icons:check"]
+        },
+        {
+          "name": "admin-typecheck",
+          "workingDirectory": "agent-sys-web",
+          "tool": "pnpm",
+          "arguments": ["ts:check"]
+        },
+        {
+          "name": "admin-lint",
+          "workingDirectory": "agent-sys-web",
+          "tool": "pnpm",
+          "arguments": ["lint"]
+        },
+        {
+          "name": "admin-build",
+          "workingDirectory": "agent-sys-web",
+          "tool": "pnpm",
+          "arguments": ["build:local"]
+        }
+      ]
+    },
+    "agent.console": {
+      "description": "Agent 管理控制台类型检查和生产构建",
+      "criticality": "P1",
+      "routes": [],
+      "apis": [],
+      "tables": [],
+      "nightlyTests": [
+        {
+          "name": "agent-console-typecheck",
+          "workingDirectory": "agent-ai-web",
+          "tool": "npm",
+          "arguments": ["run", "type-check"]
+        },
+        {
+          "name": "agent-console-build",
+          "workingDirectory": "agent-ai-web",
+          "tool": "npm",
+          "arguments": ["run", "build"]
+        }
+      ]
+    }
+  }
+}

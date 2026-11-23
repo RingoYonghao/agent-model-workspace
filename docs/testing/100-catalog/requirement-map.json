@@ -1,0 +1,183 @@
+{
+  "version": 1,
+  "description": "需求 ID 到功能 ID 的保守映射。匹配会合并结果，宁可多选测试，不能静默漏测。",
+  "patterns": [
+    {
+      "requirementPattern": "PRD-*",
+      "allFeatures": true,
+      "reason": "产品级菜单、模块上下架和跨端路由规则"
+    },
+    {
+      "requirementPattern": "AUTH-*",
+      "features": [
+        "auth.email-code",
+        "auth.channel",
+        "auth.sms",
+        "auth.member-password",
+        "auth.oauth",
+        "portal.support"
+      ],
+      "reason": "认证、身份、渠道和登录页面规则"
+    },
+    {
+      "requirementPattern": "WEB-*",
+      "features": [
+        "portal.public",
+        "portal.support",
+        "auth.email-code",
+        "auth.channel",
+        "auth.member-password",
+        "archive",
+        "bazi.core"
+      ],
+      "reason": "Web 门户、登录状态、账户、记录和跨标签行为"
+    },
+    {
+      "requirementPattern": "DIV-*",
+      "features": [
+        "bazi.core",
+        "liuyao.core",
+        "qimen.core",
+        "ziwei.core",
+        "daliuren.core",
+        "divination.sidecar"
+      ],
+      "reason": "五门术数公共协议、路由和侧车一致性"
+    },
+    {
+      "requirementPattern": "BAZI-*",
+      "features": [
+        "bazi.core"
+      ],
+      "reason": "八字业务规则"
+    },
+    {
+      "requirementPattern": "ZIWEI-*",
+      "features": [
+        "ziwei.core"
+      ],
+      "reason": "紫微业务规则"
+    },
+    {
+      "requirementPattern": "LY-*",
+      "features": [
+        "liuyao.core"
+      ],
+      "reason": "六爻业务规则"
+    },
+    {
+      "requirementPattern": "QM-*",
+      "features": [
+        "qimen.core"
+      ],
+      "reason": "奇门业务规则"
+    },
+    {
+      "requirementPattern": "DLR-*",
+      "features": [
+        "daliuren.core"
+      ],
+      "reason": "大六壬业务规则"
+    },
+    {
+      "requirementPattern": "AI-*",
+      "features": [
+        "ai.skill"
+      ],
+      "reason": "AI 会话、SSE 和模型调用规则"
+    },
+    {
+      "requirementPattern": "ARC-*",
+      "features": [
+        "archive"
+      ],
+      "reason": "档案、历史和导出规则"
+    },
+    {
+      "requirementPattern": "DATA-*",
+      "allFeatures": true,
+      "reason": "数据信封、二进制、SSE 和幂等属于跨功能协议"
+    },
+    {
+      "requirementPattern": "MP-*",
+      "features": [
+        "bazi.core",
+        "liuyao.core",
+        "qimen.core",
+        "ziwei.core",
+        "daliuren.core",
+        "divination.sidecar",
+        "archive",
+        "auth.member-password",
+        "ai.skill"
+      ],
+      "reason": "移动端共用现有功能映射；没有独立移动端功能时保守选择相关功能"
+    },
+    {
+      "requirementPattern": "ADM-ARC-*",
+      "features": [
+        "admin.console",
+        "archive"
+      ],
+      "reason": "管理后台档案管理"
+    },
+    {
+      "requirementPattern": "ADM-AUTH-*",
+      "features": [
+        "admin.console",
+        "auth.email-code",
+        "auth.member-password",
+        "auth.channel"
+      ],
+      "reason": "管理后台身份与权限"
+    },
+    {
+      "requirementPattern": "ADM-MENU-*",
+      "features": [
+        "admin.console",
+        "portal.support"
+      ],
+      "reason": "管理后台菜单配置及其前台消费"
+    },
+    {
+      "requirementPattern": "ADM-TENANT-*",
+      "features": [
+        "admin.console",
+        "auth.channel"
+      ],
+      "reason": "租户管理和 Host 渠道"
+    },
+    {
+      "requirementPattern": "ADM-*",
+      "features": [
+        "admin.console"
+      ],
+      "reason": "管理后台通用规则"
+    },
+    {
+      "requirementPattern": "AGT-*",
+      "features": [
+        "agent.console",
+        "ai.skill"
+      ],
+      "reason": "Agent 控制台和技能运行规则"
+    },
+    {
+      "requirementPattern": "UI-*",
+      "features": [
+        "portal.public",
+        "portal.support",
+        "archive",
+        "bazi.core",
+        "ziwei.core",
+        "liuyao.core",
+        "qimen.core",
+        "daliuren.core",
+        "admin.console",
+        "agent.console",
+        "web.quality"
+      ],
+      "reason": "前端界面设计规范：令牌、排版、对比度、状态与无障碍约束，四个前端共用"
+    }
+  ]
+}

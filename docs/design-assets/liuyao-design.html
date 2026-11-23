@@ -1,0 +1,569 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>六爻模块设计稿 v2 · 命理小程序</title>
+<style>
+  :root {
+    --brand: #2b5cff; --brand-soft: #eef2ff; --on-brand: #ffffff;
+    --bg-page: #f5f6f8; --bg-surface: #ffffff; --bg-elevated: #f0f1f3;
+    --text-primary: #1f2329; --text-secondary: #5a6270; --text-muted: #8a9099;
+    --border: #eef0f3;
+    --spring: #4a9d5f; --summer: #c8503c; --autumn: #c08a2d; --winter: #3f72a8;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #e9ebef; color: var(--text-primary); padding: 40px 24px 80px; }
+  .doc-head { max-width: 1320px; margin: 0 auto 32px; }
+  .doc-head h1 { font-size: 26px; margin-bottom: 10px; }
+  .doc-head p { color: var(--text-secondary); font-size: 14px; line-height: 1.8; max-width: 960px; }
+  .doc-head code { background: var(--bg-elevated); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+  .screens { display: flex; gap: 32px; flex-wrap: wrap; justify-content: center; max-width: 1320px; margin: 0 auto; }
+  .screen-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .screen-label { font-size: 13px; color: var(--text-muted); font-weight: 600; text-align: center; }
+  .screen-label b { color: var(--brand); }
+  .screen-label .db { display: block; font-weight: 400; font-size: 11px; color: #a6abb3; margin-top: 2px; }
+
+  .phone { width: 390px; height: 800px; background: var(--bg-page); border-radius: 42px; border: 10px solid #1a1d22; box-shadow: 0 24px 60px rgba(20,24,40,.18); overflow: hidden; position: relative; display: flex; flex-direction: column; }
+  .navbar { background: var(--brand); color: var(--on-brand); padding: 18px 20px; display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+  .navbar .back { font-size: 26px; line-height: 1; opacity: .9; }
+  .navbar .title { font-size: 16px; font-weight: 600; }
+  .navbar .right { margin-left: auto; font-size: 12px; opacity: .85; }
+  .body { flex: 1; overflow-y: auto; padding: 14px; }
+  .body::-webkit-scrollbar { width: 0; }
+
+  .card { background: var(--bg-surface); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  .card-head { display: flex; align-items: baseline; margin-bottom: 12px; }
+  .card-title { font-size: 15px; font-weight: 700; }
+  .head-hint { margin-left: auto; font-size: 11px; color: var(--text-muted); }
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  .field-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 7px; display: flex; align-items: center; }
+  .field-label .req { color: var(--summer); margin-right: 3px; }
+  .field-label .opt { color: var(--text-muted); font-size: 10px; margin-left: 6px; }
+  .input { width: 100%; border: 1px solid var(--border); background: var(--bg-elevated); border-radius: 10px; padding: 11px 12px; font-size: 13px; color: var(--text-primary); }
+  .input::placeholder { color: var(--text-muted); }
+  .seg { display: flex; background: var(--bg-elevated); border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg-item { flex: 1; text-align: center; font-size: 12px; padding: 8px 4px; border-radius: 8px; color: var(--text-secondary); }
+  .seg-item.on { background: var(--brand); color: var(--on-brand); font-weight: 600; }
+
+  .matter-tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .matter-tab { font-size: 12px; padding: 7px 12px; border-radius: 8px; background: var(--bg-elevated); color: var(--text-secondary); border: 1px solid transparent; }
+  .matter-tab.on { background: var(--brand); color: #fff; font-weight: 600; border-color: var(--brand); }
+  .matter-subs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .matter-sub { font-size: 11.5px; padding: 6px 11px; border-radius: 999px; background: var(--bg-surface); color: var(--text-secondary); border: 1px solid var(--border); }
+  .matter-sub.on { background: var(--brand-soft); color: var(--brand); border-color: var(--brand); font-weight: 600; }
+
+  .methods { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .method { border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 10px; display: flex; flex-direction: column; gap: 4px; background: var(--bg-surface); position: relative; }
+  .method.on { border-color: var(--brand); background: var(--brand-soft); }
+  .method .m-name { font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .method .m-desc { font-size: 10.5px; color: var(--text-muted); line-height: 1.5; }
+  .method .m-ico { font-size: 15px; }
+  .method .def { position: absolute; top: -1px; right: -1px; font-size: 9px; background: var(--brand); color: #fff; padding: 1px 6px; border-radius: 0 10px 0 8px; }
+  .btn-primary { width: 100%; background: var(--brand); color: var(--on-brand); border: none; border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 600; text-align: center; }
+
+  .yao-row { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+  .yao-row:last-child { border-bottom: none; }
+  .yao-idx { width: 44px; flex-shrink: 0; }
+  .yao-idx .n { font-size: 12px; font-weight: 600; color: var(--text-primary); }
+  .yao-idx .p { font-size: 9px; color: var(--text-muted); }
+  .yao-opts { display: flex; gap: 5px; flex: 1; }
+  .yao-opt { flex: 1; font-size: 10.5px; text-align: center; padding: 7px 2px; border-radius: 8px; background: var(--bg-elevated); color: var(--text-secondary); border: 1px solid transparent; line-height: 1.35; }
+  .yao-opt small { display: block; font-size: 8.5px; color: var(--text-muted); }
+  .yao-opt.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+  .yao-opt.on small { color: var(--brand); opacity: .8; }
+  .yao-sym { width: 30px; text-align: center; font-size: 13px; color: var(--text-muted); flex-shrink: 0; letter-spacing: 1px; }
+  .yao-sym.yang { color: var(--summer); }
+
+  .gua-head { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+  .gua-sym { width: 44px; height: 44px; border-radius: 12px; background: var(--brand-soft); display: flex; align-items: center; justify-content: center; font-size: 22px; color: var(--brand); flex-shrink: 0; }
+  .gua-names { font-size: 14px; font-weight: 700; }
+  .gua-meta { font-size: 10.5px; color: var(--text-muted); margin-top: 2px; }
+  .gua-badge { margin-left: auto; font-size: 10px; background: var(--bg-elevated); color: var(--text-secondary); padding: 4px 8px; border-radius: 6px; flex-shrink: 0; }
+  table.gua { width: 100%; border-collapse: collapse; font-size: 11px; }
+  table.gua th { font-size: 10px; color: var(--text-muted); font-weight: 500; padding: 6px 3px; border-bottom: 1px solid var(--border); text-align: center; }
+  table.gua td { padding: 7px 3px; text-align: center; border-bottom: 1px solid var(--border); }
+  table.gua tr:last-child td { border-bottom: none; }
+  table.gua tr.hl td { background: var(--brand-soft); }
+  .god { font-size: 10px; color: var(--text-muted); }
+  .ganzhi { font-weight: 600; }
+  .liuqin { color: var(--text-secondary); }
+  .mark { display: inline-block; font-size: 9px; padding: 1px 5px; border-radius: 4px; background: var(--brand); color: #fff; margin-left: 3px; vertical-align: 1px; }
+  .mark.ying { background: var(--autumn); }
+  .moving { color: var(--summer); font-weight: 700; }
+  .bian { color: var(--text-muted); }
+  .legend { display: flex; gap: 12px; font-size: 10px; color: var(--text-muted); margin-top: 10px; flex-wrap: wrap; }
+  .sum-line { font-size: 12.5px; line-height: 1.9; color: var(--text-secondary); }
+  .sum-line b { color: var(--text-primary); }
+  .btn-row { display: flex; gap: 8px; margin-top: 12px; }
+  .btn-row .btn-primary { flex: 2; }
+  .btn-ghost { flex: 1; background: var(--bg-elevated); color: var(--text-secondary); border: none; border-radius: 12px; padding: 13px 4px; font-size: 13px; text-align: center; }
+
+  .ai-head { display: flex; align-items: center; margin-bottom: 12px; }
+  .ai-badge { margin-left: auto; font-size: 10px; padding: 3px 8px; border-radius: 6px; background: var(--bg-elevated); color: var(--text-secondary); }
+  .ai-badge.done { background: #e8f5ec; color: var(--spring); }
+  .sect { background: var(--bg-elevated); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; }
+  .sect-head { display: flex; align-items: center; font-size: 12px; font-weight: 600; }
+  .sect-head .toggle { margin-left: auto; font-size: 10px; color: var(--brand); font-weight: 500; }
+  .sect-body { font-size: 11px; color: var(--text-secondary); line-height: 1.7; margin-top: 8px; }
+  .ai-text { font-size: 12.5px; line-height: 1.85; }
+  .ai-text h4 { font-size: 13px; margin: 12px 0 6px; color: var(--brand); }
+  .ai-text p { margin-bottom: 8px; color: var(--text-primary); }
+  .ai-text .dim { color: var(--text-muted); }
+
+  .hist-item { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); font-size: 12px; }
+  .hist-item:last-child { border-bottom: none; }
+  .hist-gua { font-weight: 600; width: 92px; flex-shrink: 0; }
+  .hist-matter { flex: 1; color: var(--text-secondary); font-size: 11.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hist-time { font-size: 10px; color: var(--text-muted); flex-shrink: 0; }
+
+  .notes { max-width: 1320px; margin: 48px auto 0; }
+  .notes h2 { font-size: 18px; margin-bottom: 16px; }
+  .notes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .note { background: var(--bg-surface); border-radius: 12px; padding: 18px 20px; }
+  .note h3 { font-size: 14px; margin-bottom: 10px; color: var(--brand); }
+  .note ul { list-style: none; }
+  .note li { font-size: 12.5px; color: var(--text-secondary); line-height: 1.85; padding-left: 14px; position: relative; }
+  .note li::before { content: "·"; position: absolute; left: 2px; color: var(--brand); font-weight: 700; }
+  .note li code { background: var(--bg-elevated); padding: 0 4px; border-radius: 3px; font-size: 11.5px; }
+  .note .yes { color: var(--spring); font-weight: 600; }
+  .note .new { color: var(--summer); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="doc-head">
+  <h1>六爻模块设计稿 v2（待确认，确认后才写代码）</h1>
+  <p>
+    按你的 7 点要求重做：模块解耦架构、卦主姓名、占事类型前置 + 两级分类（存 <code>archive_tag</code>）、
+    起卦即写历史（新表 <code>liuyao_gua_history</code>）、保存才进档案（<code>archive_profile</code> + <code>archive_note</code>）、
+    默认起卦方式改为<b>手工指定</b>、去掉「每日一卦」。每屏标注了落库位置。
+  </p>
+</div>
+
+<div class="screens">
+
+  <!-- 界面 1 -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 1 · <b>六爻起卦</b>
+      <span class="db">提交时写 liuyao_gua_history（起卦历史）</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">六爻起卦</text>
+        <text class="right">历史</text>
+      </div>
+      <div class="body">
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">所占之事</text>
+          </div>
+
+          <!-- 占事类型前置：先归类、后描述 -->
+          <div class="field">
+            <div class="field-label"><span class="req">*</span>占事类型</div>
+            <div class="matter-tabs">
+              <text class="matter-tab on">情感婚姻</text>
+              <text class="matter-tab">财运事业</text>
+              <text class="matter-tab">健康家宅</text>
+              <text class="matter-tab">出行寻访</text>
+              <text class="matter-tab">特殊杂占</text>
+            </div>
+            <div class="matter-subs">
+              <text class="matter-sub on">婚姻嫁娶</text>
+              <text class="matter-sub">恋爱桃花</text>
+              <text class="matter-sub">暗恋表白</text>
+              <text class="matter-sub">情感复合</text>
+              <text class="matter-sub">相亲婚配</text>
+              <text class="matter-sub">离婚走向</text>
+              <text class="matter-sub">婚期择吉</text>
+              <text class="matter-sub">…</text>
+            </div>
+          </div>
+
+          <div class="field">
+            <div class="field-label"><span class="req">*</span>占事<span class="opt">具体所问</span></div>
+            <input class="input" placeholder="例：这次跳槽能否成？">
+          </div>
+
+          <div class="field">
+            <div class="field-label">卦主姓名<span class="opt">选填</span></div>
+            <input class="input" placeholder="例：张三">
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">起卦方式</text>
+          </div>
+          <div class="methods">
+            <div class="method on">
+              <text class="def">默认</text>
+              <text class="m-name"><span class="m-ico">✍️</span>手工指定</text>
+              <text class="m-desc">逐爻指定老阴/少阳/少阴/老阳，已有卦象时最省事</text>
+            </div>
+            <div class="method">
+              <text class="m-name"><span class="m-ico">🕐</span>时间起卦</text>
+              <text class="m-desc">按起卦时刻的干支自动成卦</text>
+            </div>
+            <div class="method">
+              <text class="m-name"><span class="m-ico">🪙</span>手动摇卦</text>
+              <text class="m-desc">点铜钱逐爻摇出，最接近真实摇卦</text>
+            </div>
+            <div class="method">
+              <text class="m-name"><span class="m-ico">🔢</span>数理起卦</text>
+              <text class="m-desc">报三个数（或姓名笔画）起卦</text>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">问卦人</text>
+          </div>
+          <div class="field">
+            <div class="field-label">性别（影响用神）</div>
+            <div class="seg">
+              <text class="seg-item on">男</text>
+              <text class="seg-item">女</text>
+            </div>
+          </div>
+        </div>
+
+        <button class="btn-primary">下一步 · 指定六爻</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 界面 2 -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 2 · <b>手工指定</b>（默认方式）
+      <span class="db">同一页完成 6 爻，不逐爻跳转</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">手工指定六爻</text>
+        <text class="right">重置</text>
+      </div>
+      <div class="body">
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">自下而上 · 初爻起</text>
+            <text class="head-hint">老阴 / 老阳为动爻</text>
+          </div>
+
+          <div class="yao-row">
+            <div class="yao-idx"><div class="n">上爻</div><div class="p">第 6 爻</div></div>
+            <div class="yao-sym yang">▬</div>
+            <div class="yao-opts">
+              <text class="yao-opt">老阴<small>交</small></text>
+              <text class="yao-opt">少阳<small>单</small></text>
+              <text class="yao-opt">少阴<small>拆</small></text>
+              <text class="yao-opt">老阳<small>重</small></text>
+            </div>
+          </div>
+          <div class="yao-row">
+            <div class="yao-idx"><div class="n">五爻</div><div class="p">第 5 爻</div></div>
+            <div class="yao-sym yang">▬</div>
+            <div class="yao-opts">
+              <text class="yao-opt">老阴<small>交</small></text>
+              <text class="yao-opt on">少阳<small>单</small></text>
+              <text class="yao-opt">少阴<small>拆</small></text>
+              <text class="yao-opt">老阳<small>重</small></text>
+            </div>
+          </div>
+          <div class="yao-row">
+            <div class="yao-idx"><div class="n">四爻</div><div class="p">第 4 爻</div></div>
+            <div class="yao-sym">▬ ▬</div>
+            <div class="yao-opts">
+              <text class="yao-opt">老阴<small>交</small></text>
+              <text class="yao-opt">少阳<small>单</small></text>
+              <text class="yao-opt on">少阴<small>拆</small></text>
+              <text class="yao-opt">老阳<small>重</small></text>
+            </div>
+          </div>
+          <div class="yao-row">
+            <div class="yao-idx"><div class="n">三爻</div><div class="p">第 3 爻</div></div>
+            <div class="yao-sym">▬ ▬</div>
+            <div class="yao-opts">
+              <text class="yao-opt">老阴<small>交</small></text>
+              <text class="yao-opt">少阳<small>单</small></text>
+              <text class="yao-opt">少阴<small>拆</small></text>
+              <text class="yao-opt on">老阳<small>重</small></text>
+            </div>
+          </div>
+          <div class="yao-row">
+            <div class="yao-idx"><div class="n">二爻</div><div class="p">第 2 爻</div></div>
+            <div class="yao-sym">▬ ▬</div>
+            <div class="yao-opts">
+              <text class="yao-opt">老阴<small>交</small></text>
+              <text class="yao-opt">少阳<small>单</small></text>
+              <text class="yao-opt on">少阴<small>拆</small></text>
+              <text class="yao-opt">老阳<small>重</small></text>
+            </div>
+          </div>
+          <div class="yao-row">
+            <div class="yao-idx"><div class="n">初爻</div><div class="p">第 1 爻</div></div>
+            <div class="yao-sym">▬ ▬</div>
+            <div class="yao-opts">
+              <text class="yao-opt on">老阴<small>交</small></text>
+              <text class="yao-opt">少阳<small>单</small></text>
+              <text class="yao-opt">少阴<small>拆</small></text>
+              <text class="yao-opt">老阳<small>重</small></text>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">当前卦象</text>
+            <text class="head-hint">随选择实时更新</text>
+          </div>
+          <div class="sum-line">
+            已指定 <b>6</b> 爻 · 动爻 <b style="color:var(--summer)">2</b> 个（三爻、初爻）<br>
+            排盘后可生成 <b>本卦 / 变卦 / 互卦</b>
+          </div>
+        </div>
+
+        <button class="btn-primary">排 盘</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 界面 3 -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 3 · <b>六爻排盘</b>
+      <span class="db">「保存案例」才写 archive_profile + archive_note</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">六爻排盘</text>
+        <text class="right">AI 解卦</text>
+      </div>
+      <div class="body">
+
+        <div class="card">
+          <div class="gua-head">
+            <div class="gua-sym">☵</div>
+            <div>
+              <div class="gua-names">水地比 <span style="color:var(--text-muted);font-weight:400">→</span> 水山蹇</div>
+              <div class="gua-meta">卦主：张三 · 男 · 婚姻嫁娶</div>
+              <div class="gua-meta">所占：这次跳槽能否成？</div>
+              <div class="gua-meta">手工指定 · 丙午年 戊戌月 庚午日 · 旬空：戌亥</div>
+            </div>
+            <div class="gua-badge">手工指定</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">装卦盘</text>
+            <text class="head-hint">自下而上 · 初爻起</text>
+          </div>
+          <table class="gua">
+            <tr><th style="width:34px">六神</th><th>本卦（六亲 · 干支）</th><th>世应</th><th>变卦</th></tr>
+            <tr><td class="god">朱雀</td><td><span class="liuqin">子孙</span> <span class="ganzhi">亥水</span></td><td></td><td class="bian"><span class="liuqin">子孙</span> 子水</td></tr>
+            <tr><td class="god">青龙</td><td><span class="liuqin">父母</span> <span class="ganzhi">戌土</span> <span class="moving">○</span></td><td></td><td class="bian"><span class="liuqin">父母</span> 辰土</td></tr>
+            <tr><td class="god">玄武</td><td><span class="liuqin">兄弟</span> <span class="ganzhi">申金</span></td><td></td><td class="bian"><span class="liuqin">兄弟</span> 寅木</td></tr>
+            <tr class="hl"><td class="god">白虎</td><td><span class="liuqin">官鬼</span> <span class="ganzhi">午火</span></td><td><span class="mark">世</span></td><td class="bian"><span class="liuqin">官鬼</span> 巳火</td></tr>
+            <tr><td class="god">螣蛇</td><td><span class="liuqin">父母</span> <span class="ganzhi">辰土</span> <span class="moving">□</span></td><td></td><td class="bian"><span class="liuqin">官鬼</span> 未土</td></tr>
+            <tr><td class="god">勾陈</td><td><span class="liuqin">妻财</span> <span class="ganzhi">寅木</span></td><td><span class="mark ying">应</span></td><td class="bian"><span class="liuqin">父母</span> 戌土</td></tr>
+          </table>
+          <div class="legend"><span>○ / □ = 动爻</span><span>世 = 自己</span><span>应 = 对方 / 此事</span><span>财为用神</span></div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">卦象概要</text>
+          </div>
+          <div class="sum-line">
+            <b>用神</b>：妻财寅木（问财运，取财为用）<br>
+            <b>动爻</b>：五爻父母戌土、二爻父母辰土<br>
+            <b>世爻</b>：官鬼午火（持世）· <b>应爻</b>：妻财寅木
+          </div>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn-primary">AI 解卦</button>
+          <button class="btn-ghost">保存案例</button>
+        </div>
+        <div style="text-align:center;font-size:10px;color:var(--text-muted);margin-top:8px">
+          起卦信息已自动记入历史；保存后才纳入个人档案
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 界面 4 -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 4 · <b>AI 解卦</b>（复用 agent-chat）
+      <span class="db">对话走 conversation + message（现成表）</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">AI 解卦</text>
+      </div>
+      <div class="body">
+        <div class="card">
+          <div class="ai-head">
+            <text class="card-title">AI 分析</text>
+            <text class="ai-badge done">已完成</text>
+          </div>
+          <div class="sect">
+            <div class="sect-head">思考过程 <text class="toggle">收起</text></div>
+            <div class="sect-body">先定用神：问跳槽取官鬼为用（职位），兼看父母（文书、手续）与世爻状态。世爻官鬼午火临月建…</div>
+          </div>
+          <div class="ai-text">
+            <h4>一、事体定性</h4>
+            <p>水地比卦，亲比辅助之象，变水山蹇。卦象显示此事需借力于人，独力难成。</p>
+            <h4>二、用神与世爻</h4>
+            <p>官鬼午火持世，得月建午火帮扶，用神有气 —— 说明确有这个机会，且对方主动。</p>
+            <p class="dim">但五爻父母戌土动而化退，文书手续环节有反复之象，宜早作准备。</p>
+            <h4>三、应期与建议</h4>
+            <p>应期看冲开辰戌之日，约在 …（示例文案）。</p>
+          </div>
+          <div style="margin-top:12px">
+            <button class="btn-primary" style="background:var(--bg-elevated);color:var(--text-secondary)">保存案例到档案</button>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">继续追问</text>
+            <text class="head-hint">多轮对话</text>
+          </div>
+          <div class="input" style="color:var(--text-muted)">例：那对方公司规模如何？</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 界面 5 -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 5 · <b>起卦历史</b>（新增）
+      <span class="db">读 liuyao_gua_history，与档案分离</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">起卦历史</text>
+        <text class="right">清空</text>
+      </div>
+      <div class="body">
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">最近起卦</text>
+            <text class="head-hint">仅本机可见 · 不含 AI 解读</text>
+          </div>
+          <div class="hist-item">
+            <text class="hist-gua">水地比→蹇</text>
+            <text class="hist-matter">婚姻嫁娶 · 这次跳槽能否成？</text>
+            <text class="hist-time">今天 14:32</text>
+          </div>
+          <div class="hist-item">
+            <text class="hist-gua">火风鼎→未济</text>
+            <text class="hist-matter">财运事业 · 求财 · 下周项目款能到吗</text>
+            <text class="hist-time">昨天 09:15</text>
+          </div>
+          <div class="hist-item">
+            <text class="hist-gua">天山遁→咸</text>
+            <text class="hist-matter">健康家宅 · 父亲手术择医</text>
+            <text class="hist-time">10-20 21:08</text>
+          </div>
+          <div class="hist-item">
+            <text class="hist-gua">雷水解→豫</text>
+            <text class="hist-matter">出行寻访 · 寻物 · 钥匙丢在哪</text>
+            <text class="hist-time">10-18 08:41</text>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">与个人档案的区别</text>
+          </div>
+          <div class="sum-line" style="font-size:11.5px;line-height:1.9">
+            <b>历史</b>：起卦即自动记录，无需登录，仅本机；<br>
+            <b>档案</b>：点「保存案例」才写入，需登录，可跨设备、可分组打标签。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="notes">
+  <h2>设计说明（含你 7 点要求的落点）</h2>
+  <div class="notes-grid">
+
+    <div class="note">
+      <h3>1. 模块解耦架构（重点）</h3>
+      <ul>
+        <li><b>前端按模块分目录，零交叉 import</b>：<code>pages/liuyao/*</code>、<code>utils/liuyao/*</code>（引擎）独立于 <code>pages/bazi/*</code>、<code>utils/bazi/*</code>。bazi 的任何改动不会波及六爻，反之亦然。</li>
+        <li><b>共享只走公共能力层</b>：<code>components/agent-chat</code>（AI 对话内核）、<code>api/archive.ts</code>、<code>config/runtime.ts</code>、主题变量、<code>utils/memberAuth.ts</code>。六爻只"使用"这些公共能力，不 import bazi 的私有实现。</li>
+        <li><b>后端接口独立命名空间</b>：六爻走 <code>/app-api/miniapp/liuyao/**</code>，与 archive / 八字接口解耦；六爻引擎（装卦、六亲六神、世应）独立成模块，与八字引擎平级。</li>
+        <li><b>AI 配置分离</b>：<code>config.json</code> 新增 <code>liuyao</code> 段（与 <code>bazi</code> 段平级），各自配 agent 与降级链，互不影响。</li>
+        <li><b>上下架只改一个开关</b>：<code>miniapp_menu.enabled=false</code>（现成字段）→ 六爻入口消失，代码留着不动，其他模块零影响。</li>
+      </ul>
+    </div>
+
+    <div class="note">
+      <h3>2. 数据层：哪些现成、哪些要新建</h3>
+      <ul>
+        <li><span class="yes">现成可复用</span> 卦主姓名 / 性别 / 占事 → <code>archive_profile</code> 已有 <code>name</code>、<code>gender</code>、<code>matter</code> 字段，无需加列。</li>
+        <li><span class="yes">现成可复用</span> 占事类型 → <code>archive_tag</code>：已有 <code>parent_id</code>（两级）、<code>type</code>(1=分类 / 2=标签)、<code>divination_type</code>（隔离各模块）、<code>sort</code>、<code>scope</code>(1=系统内置)。<b>只需灌数据，不建新表</b>：大类 5 条 type=1，小类 60+ 条 type=2，<code>divination_type=2</code>（1 已被八字占用）。</li>
+        <li><span class="yes">现成可复用</span> 保存档案 → <code>archive_profile</code> + <code>archive_note</code>（<code>divination_type=2</code>），与八字同一个档案中心，分组 / 标签 / 跨设备自动获得。</li>
+        <li><span class="yes">现成可复用</span> AI 对话 → <code>conversation</code> + <code>message</code>（agent-chat 已在用）。</li>
+        <li><span class="new">需新建 1 张表</span> <code>liuyao_gua_history</code>（起卦历史）。<b>为什么不复用现成表</b>：message / conversation 是对话语义（要登录、关联 AI），archive_note 是档案语义（用户主动保存）——"起卦即记、无需登录、仅本机"是第三种语义，硬塞进任一张都会污染该表含义。</li>
+      </ul>
+    </div>
+
+    <div class="note">
+      <h3>3. 占事类型放前面——分析结论</h3>
+      <ul>
+        <li><b>更合理，已按此设计</b>。两个理由：</li>
+        <li>① <b>认知顺序</b>：先归类、后描述。类型是封闭集合（点选即可，零输入成本），描述是开放输入（要打字）。低摩擦的放前面，用户先点一下就有进展感，再补文字不违逆；反过来则要求先"作文"再"归类"，容易写着跑题。</li>
+        <li>② <b>技术收益</b>：类型先定，起卦页就能据此预选用神（问财运默认取财、问婚姻默认取官/财），也给 AI 解卦提供分类上下文；放后面则要提交时回读。</li>
+        <li>参考网（元亨利贞）也是"占事类型"下拉在"占事"输入框之前，与这个结论一致。</li>
+        <li>排版：大类用 tabs（5 个一行放得下），小类用 chips（10+ 个可换行）；两级都来自 <code>archive_tag</code>，<b>后台可增删，不用发版</b>。</li>
+      </ul>
+    </div>
+
+    <div class="note">
+      <h3>4. 历史记录 vs 个人档案（两条写入路径）</h3>
+      <ul>
+        <li><b>起卦 / 排盘时</b> → 写 <code>liuyao_gua_history</code>：卦主姓名、占事类型（大 + 小）、占事、性别、起卦方式、六爻指定、起卦时间、本/变/互卦。无需登录；失败不阻塞主流程（静默失败 + 日志）。</li>
+        <li><b>点「保存案例」时</b> → 写 <code>archive_profile</code>（命主信息）+ <code>archive_note</code>（AI 解读，<code>divination_type=2</code>）。需登录，与八字档案同一个档案中心。</li>
+        <li>界面 5 为历史页：顶部「历史」入口进入，明确标注"仅本机可见 · 不含 AI 解读"，避免与档案混淆。</li>
+        <li>与八字保存行为一致：AI 生成中禁用保存、保存后置灰、追问后需重新保存。</li>
+      </ul>
+    </div>
+
+    <div class="note">
+      <h3>5. 默认起卦方式改为「手工指定」</h3>
+      <ul>
+        <li>已按此改：卡片带「默认」角标，点「下一步」直接进界面 2。</li>
+        <li><b>为什么不在起卦页逐爻跳转</b>：手工指定的摩擦在"6 次选择"，做成一爻一屏要跳 6 次。改成<b>一页 6 行、每行 4 选项</b>（老阴 / 少阳 / 少阴 / 老阳），一次页面完成，右侧实时显示当前卦象与动爻数。</li>
+        <li>选项标注传统象辞（交 / 单 / 拆 / 重）与爻画符号（▬ / ▬▬ / ○ / □），懂行的直接认，不懂的看字即可。</li>
+        <li>其余三种方式保留为可选项（时间 / 摇卦 / 数理），选中后走各自流程，最终都汇到排盘页。</li>
+      </ul>
+    </div>
+
+    <div class="note">
+      <h3>6. 已去掉 / 保留清单</h3>
+      <ul>
+        <li><b>去掉</b>「每日一卦」快捷入口（你确认不需要）。</li>
+        <li><b>保留</b>：AI 解卦复用 agent-chat（思考过程折叠、保存案例、多轮追问、用户看不到 prompt）；装卦盘竖排 + 职能配色（六爻不用四季色，用品牌蓝 / 朱红 / 琥珀）；起卦历史页。</li>
+        <li><b>待你拍板</b>：① 占事类型 5 大类 60+ 小类是否全量上线，还是先上一批（如每类 6 个）？② <code>divination_type=2</code> 作为六爻的档案类型值，是否与后端约定一致？③ 历史页要不要支持"从历史重新解卦"？</li>
+      </ul>
+    </div>
+
+  </div>
+</div>
+
+</body>
+</html>

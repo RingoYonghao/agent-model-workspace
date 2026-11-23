@@ -1,0 +1,104 @@
+openapi: 3.0.1
+info:
+  title: Daliuren API
+  version: 0.1.0
+  description: OpenAPI contract for 大六壬 module (draft)
+servers:
+  - url: /api/v2/daliuren
+paths:
+  /paipan:
+    post:
+      summary: 生成排盘
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                dayGz:
+                  type: string
+                  description: "日柱（干支）如 '甲子'"
+                jiang:
+                  type: string
+                  description: "月将地支，如 '寅'"
+                shi:
+                  type: string
+                  description: "占时地支，如 '戌'"
+                config:
+                  type: object
+                  description: "可选口径配置"
+                  properties:
+                    shehaiJigong:
+                      type: string
+                      enum: [none, add, or]
+                      default: none
+              required: [dayGz, jiang, shi]
+      responses:
+        '200':
+          description: 排盘结果
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  siZhu:
+                    type: object
+                    description: 四柱
+                  tianDiPan:
+                    type: array
+                  siKe:
+                    type: array
+                  sanChuan:
+                    type: object
+                  meta:
+                    type: object
+                    properties:
+                      d:
+                        type: integer
+        '400':
+          description: 参数错误
+        '422':
+          description: 口径不支持
+        '503':
+          description: 引擎不可用
+  /config:
+    get:
+      summary: 获取当前 daliuren 配置及可用 skill/agent
+      responses:
+        '200':
+          description: 配置
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  enabled:
+                    type: boolean
+                  configs:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        skillName:
+                          type: string
+                        agentName:
+                          type: string
+  /validate:
+    post:
+      summary: 触发后端算法自检（用于 CI/集成测试）
+      requestBody:
+        required: false
+      responses:
+        '200':
+          description: 验证报告
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                  details:
+                    type: object
+                    description: 测试明细

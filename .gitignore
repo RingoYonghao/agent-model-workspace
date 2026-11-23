@@ -1,0 +1,146 @@
+# ============================================================================
+# agent-model 仓库根 .gitignore
+#
+# 各子工程有各自的 .gitignore，会正常生效。本文件只负责两件事：
+#   1. 排除第三方上游镜像（它们不是本项目的代码）
+#   2. 兜底排除跨工程的产物、日志、密钥
+#
+# ⚠️ 前导斜杠 / 必须保留：不带 / 的 example 会匹配到任意层级的 example 目录。
+# ⚠️ 第三节的 .env.local / .env.*.local 是兜底规则。agent-sys-web 需要 .env.local
+#    入仓（其 dev 脚本是 vite --mode env.local），已在该子工程 .gitignore 里用
+#    !.env.local 显式取回。新增子工程时注意同样处理。
+# ============================================================================
+
+# ============================================================================
+# 一、第三方上游镜像：不并入主仓
+#
+# 这些目录是别人的完整仓库克隆，各自带 .git 与独立许可证。
+# 保留 .git 以便后续 git pull 更新；用 .gitignore 排除而非删除。
+#
+# ⚠️ 注意：/skills/ 不能整体排除 —— 它是 agent-platform 的技能根目录
+#    （application-dev.yml 的 SKILLS_ROOT 指向它），其中的 bazi-skill、
+#    liuyao-skill、qimen*、ziwei-* 等是本项目自己的产品资产。
+#    只有 skills/horosa-skill 是第三方克隆，单独排除。
+# ============================================================================
+/example/
+/anthropics/
+/webtest-orch/
+
+# 第三方技能克隆（AGPL-3.0）。私有自用无碍，但一旦本仓库要交付、开源
+# 或给外部方，AGPL 的传染性会立刻成为问题。
+/skills/horosa-skill/
+
+# ============================================================================
+# 二、跨工程兜底（各子工程 .gitignore 已覆盖，此处防止遗漏）
+# ============================================================================
+
+# ---------- 依赖 ----------
+node_modules/
+
+# ---------- 构建产物 ----------
+dist/
+dist-e2e/
+dist-ssr/
+target/
+build/
+out/
+coverage/
+.turbo/
+*.tsbuildinfo
+.unpackage/
+.tmp*
+
+# ---------- Python ----------
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# ---------- 日志 ----------
+*.log
+logs/
+
+# ---------- 测试产物 ----------
+# artifacts/ 下只有 test-impact/baseline.json 是工具输入（change-impact 比对基准），
+# 必须入仓；其余全部是运行/自检产物，不进 Git。
+artifacts/test-runs/
+artifacts/test-framework/
+artifacts/test-feature/
+artifacts/test-coverage/
+artifacts/test-inventory/
+artifacts/test-impact/runs/
+artifacts/test-impact/latest.json
+artifacts/test-impact/latest.md
+artifacts/test-impact/scaffolds/
+
+# 其余 artifacts 子目录都是截图/采集类产物，无工具依赖，不进 Git。
+# 注意：上面逐条列出的原因是要保住 baseline.json，所以不能整目录排除。
+artifacts/icon-audit/
+artifacts/member-role-management/
+artifacts/parse-intake/
+test-results/
+playwright-report/
+blob-report/
+
+# ============================================================================
+# 三、敏感文件（最高优先级）
+#
+# ⚠️ 注意：application-local.yaml / application-local.yml 【不在此排除】。
+#    services.conf 里 gateway / system / member / miniapp 等后端全部以
+#    `--spring.profiles.active=local` 启动，这两个文件是启动必需件，
+#    排除后新克隆的仓库直接跑不起来。
+#    代价是其中的数据库密码、Redis 密码、微信 secret 会随仓库一起提交。
+#    缓解手段见下方「凭据轮换」说明，而不是靠 .gitignore。
+# ============================================================================
+
+# 本地密钥：MFA / BFF / webhook / mail-sender 的 .bin 文件
+scripts/.secrets/
+
+# 其余敏感文件
+#.env.local
+#.env.*.local
+*.secret
+*-secret.txt
+
+# 开发者本地速记：含真实 GitHub PAT、MaaS API Key、库密码、内网 IP。
+# 只留在本机；需要共享的内容一律先脱敏再写进 env.md。
+/环境.md
+/运维.txt
+
+# 数据库转储：业务数据，体积大，按需在本机生成
+/db/
+
+# ============================================================================
+# 三之二、凭据轮换清单（.gitignore 不解决这个问题）
+#
+# 下列文件因「启动必需」而必须入仓，其中含真实凭据。入库前建议先轮换，
+# 或改为 ${ENV_VAR} 占位 + 默认值。
+#
+# agent-cloud-mini/**/application-local.yaml（8 个）：
+#   - PostgreSQL postgres/postgres
+#   - Redis 123456
+#   - RabbitMQ guest/guest、rabbit
+#   - 微信公众号 app-id / secret（见 agent-cloud-mini 对应 yaml）
+#   - 企业微信 secret、钉钉 client-secret
+# agent-platform/agent-bootstrap/src/main/resources/application-local.yml：
+#   - 通义千问 MaaS api-key sk-ws-H.EEEEIRR...
+#   - Redis 123456
+# ============================================================================
+
+# ============================================================================
+# 四、IDE 与系统
+# ============================================================================
+.idea/
+.vscode/*
+!.vscode/extensions.json
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ============================================================================
+# 五、随手记的笔记，不是项目文档
+# ============================================================================
+# docs/记录.txt 含内网 IP、测试账号与验证码，不适合入仓。
+# 若确认要保留，删除下面这一行。
+/docs/记录.txt

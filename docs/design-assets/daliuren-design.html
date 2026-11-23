@@ -1,0 +1,1484 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>大六壬模块设计稿 v1 · 命理小程序（待确认，确认后才写代码）</title>
+<style>
+  :root {
+    --brand: #2b5cff; --brand-soft: #eef2ff; --on-brand: #ffffff;
+    --bg-page: #f5f6f8; --bg-surface: #ffffff; --bg-elevated: #f0f1f3;
+    --text-primary: #1f2329; --text-secondary: #5a6270; --text-muted: #8a9099;
+    --border: #eef0f3;
+    --spring: #4a9d5f; --summer: #c8503c; --autumn: #c08a2d; --winter: #3f72a8;
+    --gold: #b8860b;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-font-smoothing: antialiased; }
+  body { font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif; background: #e9ebef; color: var(--text-primary); padding: 40px 24px 80px; }
+  .doc-head { max-width: 1320px; margin: 0 auto 24px; }
+  .doc-head h1 { font-size: 26px; margin-bottom: 10px; }
+  .doc-head p { color: var(--text-secondary); font-size: 14px; line-height: 1.8; max-width: 1080px; }
+  .doc-head code { background: var(--bg-elevated); padding: 1px 6px; border-radius: 4px; font-size: 13px; }
+  .doc-head .todo { display: inline-block; font-size: 12px; color: var(--summer); border: 1px solid var(--summer); border-radius: 6px; padding: 2px 10px; margin-left: 10px; vertical-align: 3px; font-weight: 600; }
+
+  /* ---------- 信息架构图 ---------- */
+  .arch { max-width: 1320px; margin: 0 auto 40px; background: var(--bg-surface); border-radius: 16px; padding: 28px 32px; }
+  .arch h2 { font-size: 17px; margin-bottom: 18px; }
+  .arch h2 span { font-size: 12px; color: var(--text-muted); font-weight: 500; margin-left: 10px; }
+  .arch-flow { display: flex; align-items: stretch; gap: 0; flex-wrap: wrap; }
+  .arch-node { border: 1.5px solid var(--border); border-radius: 12px; padding: 12px 16px; background: var(--bg-page); min-width: 150px; flex: 1; }
+  .arch-node b { font-size: 13.5px; display: block; margin-bottom: 4px; }
+  .arch-node span { font-size: 11px; color: var(--text-muted); line-height: 1.6; display: block; }
+  .arch-node.main { border-color: var(--brand); background: var(--brand-soft); }
+  .arch-node.main b { color: var(--brand); }
+  .arch-node.aux { border-style: dashed; }
+  .arch-arrow { align-self: center; color: var(--text-muted); font-size: 18px; padding: 0 10px; flex-shrink: 0; }
+  .arch-row { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .arch-sub { font-size: 11px; color: var(--text-secondary); background: var(--bg-elevated); border-radius: 8px; padding: 6px 10px; line-height: 1.6; }
+  .arch-sub b { color: var(--text-primary); }
+  .arch-legend { margin-top: 14px; font-size: 11px; color: var(--text-muted); }
+  .arch-legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin: 0 4px 0 12px; vertical-align: -1px; }
+  .arch-legend .i1 { background: var(--brand-soft); border: 1.5px solid var(--brand); }
+  .arch-legend .i2 { background: var(--bg-page); border: 1.5px solid var(--border); }
+  .arch-legend .i3 { background: #fff; border: 1.5px dashed var(--text-muted); }
+
+  .screens { display: flex; gap: 32px; flex-wrap: wrap; justify-content: center; max-width: 1320px; margin: 0 auto; }
+  .screen-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; }
+  .screen-label { font-size: 13px; color: var(--text-muted); font-weight: 600; text-align: center; }
+  .screen-label b { color: var(--brand); }
+  .screen-label .db { display: block; font-weight: 400; font-size: 11px; color: #a6abb3; margin-top: 2px; }
+
+  .phone { width: 390px; height: 800px; background: var(--bg-page); border-radius: 42px; border: 10px solid #1a1d22; box-shadow: 0 24px 60px rgba(20,24,40,.18); overflow: hidden; position: relative; display: flex; flex-direction: column; }
+  .navbar { background: var(--brand); color: var(--on-brand); padding: 18px 20px; display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
+  .navbar .back { font-size: 26px; line-height: 1; opacity: .9; }
+  .navbar .title { font-size: 16px; font-weight: 600; }
+  .navbar .right { margin-left: auto; font-size: 12px; opacity: .85; }
+  .body { flex: 1; overflow-y: auto; padding: 14px; position: relative; }
+  .body::-webkit-scrollbar { width: 0; }
+
+  .card { background: var(--bg-surface); border-radius: 14px; padding: 16px; margin-bottom: 12px; }
+  .card-head { display: flex; align-items: baseline; margin-bottom: 12px; }
+  .card-title { font-size: 15px; font-weight: 700; }
+  .head-hint { margin-left: auto; font-size: 11px; color: var(--text-muted); }
+  .field { margin-bottom: 14px; }
+  .field:last-child { margin-bottom: 0; }
+  .field-label { font-size: 12px; color: var(--text-secondary); margin-bottom: 7px; display: flex; align-items: center; }
+  .field-label .req { color: var(--summer); margin-right: 3px; }
+  .field-label .opt { color: var(--text-muted); font-size: 10px; margin-left: 6px; }
+  .input { width: 100%; border: 1px solid var(--border); background: var(--bg-elevated); border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--text-primary); }
+  .input::placeholder { color: var(--text-muted); }
+  .input.readonly { color: var(--text-secondary); }
+  .tip { font-size: 10.5px; color: var(--text-muted); margin-top: 6px; line-height: 1.6; }
+  .btn-primary { width: 100%; background: var(--brand); color: var(--on-brand); border: none; border-radius: 12px; padding: 13px; font-size: 15px; font-weight: 600; text-align: center; }
+  .btn-ghost { background: var(--bg-elevated); color: var(--text-secondary); border: none; border-radius: 12px; padding: 13px 4px; font-size: 13px; text-align: center; }
+
+  /* chips / tabs */
+  .chips { display: flex; flex-wrap: wrap; gap: 7px; }
+  .chip { font-size: 11.5px; padding: 6px 12px; border-radius: 999px; background: var(--bg-elevated); color: var(--text-secondary); border: 1px solid transparent; }
+  .chip.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+  .chip.link { background: var(--bg-surface); border-color: var(--border); color: var(--text-primary); }
+  .chip.lock { opacity: .45; }
+  .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
+  .tab { font-size: 12px; padding: 6px 12px; border-radius: 9px; background: var(--bg-elevated); color: var(--text-secondary); }
+  .tab.on { background: var(--brand); color: #fff; font-weight: 600; }
+  .seg { display: flex; background: var(--bg-elevated); border-radius: 10px; padding: 3px; }
+  .seg-item { flex: 1; text-align: center; font-size: 12.5px; padding: 7px 0; border-radius: 8px; color: var(--text-secondary); }
+  .seg-item.on { background: var(--bg-surface); color: var(--brand); font-weight: 600; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+
+  /* 紧凑卡片（起课页 课主/所占之事） */
+  .card.compact { padding: 12px 14px; margin-bottom: 10px; }
+  .card.compact .card-head { margin-bottom: 9px; }
+  .card.compact .field { margin-bottom: 9px; }
+  .card.compact .field:last-of-type { margin-bottom: 0; }
+  .card.compact .field-label { margin-bottom: 5px; }
+  .card.compact .tip { font-size: 10px; margin-top: 5px; }
+  .card.compact .tabs { gap: 5px; margin-bottom: 7px; }
+  .card.compact .tab { font-size: 11.5px; padding: 4px 10px; border-radius: 8px; }
+  .card.compact .chips { gap: 6px; }
+  .card.compact .chip { font-size: 11px; padding: 4px 10px; }
+  .row-inline { display: flex; gap: 8px; align-items: center; }
+  .row-inline .input { padding: 8px 10px; }
+  .seg-inline { width: 104px; flex-shrink: 0; }
+  .seg-inline .seg-item { padding: 6px 0; font-size: 12px; }
+  .sel { flex: 1; min-width: 0; border: 1px solid var(--border); background: var(--bg-elevated); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; color: var(--text-primary); display: flex; align-items: center; justify-content: space-between; gap: 4px; }
+  .sel-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .sel-arrow { color: var(--text-muted); font-size: 10px; flex-shrink: 0; }
+  .sel.placeholder .sel-txt { color: var(--text-muted); }
+  .tag-default { font-size: 9.5px; color: var(--brand); border: 1px solid var(--brand); border-radius: 4px; padding: 0 4px; margin-left: 5px; vertical-align: 1px; font-weight: 600; }
+
+  /* 时间行 */
+  .time-hero { display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, var(--brand-soft), var(--bg-surface)); border: 1px solid var(--brand-soft); border-radius: 12px; padding: 14px; }
+  .time-hero .th-ico { width: 44px; height: 44px; border-radius: 12px; background: var(--brand); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+  .time-hero .th-main { font-size: 15px; font-weight: 700; }
+  .time-hero .th-sub { font-size: 11px; color: var(--text-secondary); margin-top: 3px; }
+  .time-hero .th-go { margin-left: auto; color: var(--brand); font-size: 12px; font-weight: 600; flex-shrink: 0; }
+  .pill-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+  .pill { font-size: 10.5px; background: var(--bg-elevated); color: var(--text-secondary); border-radius: 6px; padding: 4px 8px; }
+  .pill b { color: var(--brand); font-weight: 600; }
+  .pill.warn b { color: var(--summer); }
+
+  /* ---------- 天地盘（4×3 十二宫，两层紧凑） ---------- */
+  .pan-head { display: flex; align-items: baseline; margin-bottom: 8px; }
+  .pan-head .pan-title { font-size: 14px; font-weight: 700; }
+  .pan-head .pan-hint { margin-left: auto; font-size: 10px; color: var(--text-muted); }
+  .tdp { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .tdp-cell { position: relative; background: var(--bg-surface); border: 1px solid var(--border); border-radius: 10px; padding: 7px 4px 5px; min-height: 76px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+  .tdp-cell .j { font-size: 9.5px; font-weight: 600; align-self: flex-start; margin-left: 4px; }
+  .tdp-cell .j.ji { color: var(--spring); }
+  .tdp-cell .j.xiong { color: var(--summer); }
+  .tdp-cell .dun { position: absolute; top: 6px; right: 6px; font-size: 8.5px; color: var(--text-muted); }
+  .tdp-cell .tian { font-size: 20px; font-weight: 700; color: var(--summer); line-height: 1.15; }
+  .tdp-cell .di { font-size: 9.5px; color: var(--text-muted); }
+  .tdp-cell.sc { border-color: var(--brand); background: var(--brand-soft); }
+  .tdp-cell .pos { position: absolute; top: -7px; left: 50%; transform: translateX(-50%); font-size: 8.5px; background: var(--brand); color: #fff; border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
+  .tdp-cell.kong .di::after { content: '空'; font-size: 8.5px; color: var(--summer); margin-left: 2px; font-weight: 600; }
+  .pan-caption { display: flex; justify-content: space-between; font-size: 10px; color: var(--text-muted); margin-top: 8px; flex-wrap: wrap; gap: 4px; }
+  .pan-caption b { color: var(--brand); font-weight: 600; }
+
+  /* ---------- 界面5 综合盘面（一屏全览：四柱→三传→四课→天地盘） ---------- */
+  .ov-card { padding: 10px 12px 8px; margin-bottom: 8px; }
+  .ov-sec { margin-bottom: 8px; }
+  .ov-sec:last-child { margin-bottom: 0; }
+  .ov-sec-t { display: flex; align-items: baseline; gap: 6px; font-size: 11.5px; font-weight: 700; color: var(--text-secondary); margin-bottom: 6px; }
+  .ov-sec-t::before { content: ''; align-self: center; width: 3px; height: 11px; border-radius: 2px; background: var(--brand); }
+  .ov-sec-t .h { margin-left: auto; font-size: 9px; font-weight: 400; color: var(--text-muted); }
+
+  .ov-pillars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .pl { background: var(--bg-elevated); border-radius: 8px; text-align: center; padding: 4px 0 5px; }
+  .pl .k { display: block; font-size: 9px; color: var(--text-muted); line-height: 1.4; }
+  .pl .v { display: block; font-size: 15px; font-weight: 700; letter-spacing: 1px; color: var(--text-primary); line-height: 1.35; }
+  .pl.day { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+  .pl.day .v { color: var(--brand); }
+  .ov-meta { margin-top: 6px; font-size: 9.5px; color: var(--text-secondary); line-height: 1.6; }
+  .ov-meta i { color: var(--brand); font-style: normal; font-weight: 600; }
+  .ov-meta u { color: var(--summer); text-decoration: none; font-weight: 600; }
+
+  .ch { display: flex; align-items: center; gap: 6px; background: var(--bg-elevated); border-radius: 8px; padding: 3px 8px; margin-bottom: 3px; }
+  .ch:last-child { margin-bottom: 0; }
+  .ch.first { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+  .ch .p { font-size: 9px; font-weight: 700; color: #fff; background: var(--brand); border-radius: 4px; padding: 1px 5px; flex-shrink: 0; }
+  .ch .lq { font-size: 9.5px; color: var(--text-secondary); width: 25px; flex-shrink: 0; }
+  .ch .gz { font-size: 14.5px; font-weight: 700; color: var(--summer); width: 40px; flex-shrink: 0; line-height: 1.15; }
+  .ch .gz i { font-size: 9px; font-style: normal; color: var(--text-muted); font-weight: 500; margin-right: 1px; }
+  .ch .j { font-size: 10px; font-weight: 600; width: 28px; flex-shrink: 0; }
+  .ch .j.ji { color: var(--spring); }
+  .ch .j.xiong { color: var(--summer); }
+  .ch .n { margin-left: auto; font-size: 9px; color: var(--text-muted); white-space: nowrap; }
+
+  .ke4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .ke4-c { background: var(--bg-elevated); border-radius: 8px; padding: 4px 2px 3px; text-align: center; }
+  .ke4-c.on { background: var(--brand-soft); box-shadow: inset 0 0 0 1px var(--brand); }
+  .ke4-c .i { display: block; font-size: 8.5px; color: var(--text-muted); line-height: 1.4; }
+  .ke4-c .j { display: block; font-size: 9px; font-weight: 600; line-height: 1.4; }
+  .ke4-c .j.ji { color: var(--spring); }
+  .ke4-c .j.xiong { color: var(--summer); }
+  .ke4-c .s { display: block; font-size: 16px; font-weight: 700; color: var(--summer); line-height: 1.3; }
+  .ke4-c .x { display: block; font-size: 10.5px; color: var(--text-secondary); line-height: 1.3; }
+  .ke4-c .x.gan { color: var(--brand); font-weight: 700; }
+
+  .tdp4 { display: grid; grid-template-columns: repeat(4, 1fr); grid-template-rows: repeat(4, 46px); gap: 3px; }
+  .tdp4 .tdp-cell { min-height: 0; padding: 3px 3px 2px; border-radius: 8px; gap: 0; justify-content: center; }
+  .tdp4 .tdp-cell .j { font-size: 8px; margin-left: 2px; line-height: 1.3; }
+  .tdp4 .tdp-cell .j b { font-size: 6.5px; background: var(--brand); color: #fff; border-radius: 3px; padding: 0 2px; margin-left: 2px; vertical-align: 1px; font-weight: 700; letter-spacing: 0; }
+  .tdp4 .tdp-cell .dun { top: 3px; right: 4px; font-size: 7.5px; }
+  .tdp4 .tdp-cell .tian { font-size: 16px; line-height: 1.15; }
+  .tdp4 .tdp-cell .tian em { font-size: 9px; font-style: normal; color: var(--text-muted); }
+  .tdp4 .tdp-cell .di { font-size: 8px; line-height: 1.2; }
+  .tdp4 .tdp-cell .pos { top: -6px; font-size: 7.5px; padding: 0 4px; }
+  .tdp-mid { grid-column: 2 / 4; grid-row: 2 / 4; background: var(--bg-elevated); border-radius: 10px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; }
+  .tdp-mid .r { font-size: 10px; color: var(--text-secondary); }
+  .tdp-mid .j2 { font-size: 16px; font-weight: 700; color: var(--brand); line-height: 1.3; }
+  .tdp-mid .kt { font-size: 9.5px; color: var(--text-muted); }
+  .tdp-mid .kt b { color: var(--summer); }
+
+  .ov-foot { display: flex; align-items: center; gap: 9px; font-size: 9.5px; color: var(--text-secondary); background: var(--bg-elevated); border-radius: 8px; padding: 5px 9px; margin-top: 7px; }
+  .ov-foot b { color: var(--text-primary); font-weight: 700; }
+  .ov-foot .sp { margin-left: auto; color: var(--text-muted); }
+
+  /* 概要 */
+  .sum-line { font-size: 12.5px; line-height: 2.0; color: var(--text-secondary); }
+  .sum-line b { color: var(--text-primary); }
+  .sum-line .k { display: inline-block; min-width: 84px; color: var(--text-muted); font-size: 11.5px; }
+  .tag-bad { font-size: 10px; border-radius: 5px; padding: 1px 6px; margin-left: 4px; }
+  .tag-bad.j { background: #e8f5ec; color: var(--spring); font-weight: 600; }
+  .tag-bad.x { background: #fbe9e7; color: var(--summer); font-weight: 600; }
+
+  /* 四课表 */
+  table.ke { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  table.ke th { font-size: 10px; color: var(--text-muted); font-weight: 500; padding: 6px 3px; border-bottom: 1px solid var(--border); text-align: center; }
+  table.ke td { padding: 8px 3px; text-align: center; border-bottom: 1px solid var(--border); }
+  table.ke tr:last-child td { border-bottom: none; }
+  table.ke tr.hl td { background: var(--brand-soft); }
+  .ke-shang { font-size: 15px; font-weight: 700; color: var(--summer); }
+  .ke-xia { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+  .ke-rel { display: inline-block; font-size: 9.5px; border-radius: 5px; padding: 2px 7px; font-weight: 600; }
+  .ke-rel.zei { background: #fbe9e7; color: var(--summer); }
+  .ke-rel.ke { background: #fbe9e7; color: var(--summer); }
+  .ke-rel.bi { background: var(--bg-elevated); color: var(--text-secondary); }
+  .ke-rel.sheng { background: #e8f5ec; color: var(--spring); }
+  .lq { color: var(--text-secondary); font-size: 10.5px; }
+
+  /* 三传卡 */
+  .sc-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .sc-card { position: relative; background: var(--bg-surface); border: 1.5px solid var(--brand); border-radius: 12px; padding: 12px 6px 10px; text-align: center; }
+  .sc-card .sc-pos { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); font-size: 9.5px; background: var(--brand); color: #fff; border-radius: 5px; padding: 1px 8px; font-weight: 600; white-space: nowrap; }
+  .sc-card .sc-zhi { font-size: 22px; font-weight: 700; color: var(--summer); line-height: 1.2; }
+  .sc-card .sc-j { font-size: 10.5px; font-weight: 600; margin-top: 3px; }
+  .sc-card .sc-j.ji { color: var(--spring); }
+  .sc-card .sc-j.xiong { color: var(--summer); }
+  .sc-card .sc-meta { font-size: 9.5px; color: var(--text-muted); margin-top: 3px; line-height: 1.6; }
+
+  /* 弹层 */
+  .sheet-mask { position: absolute; left: 0; right: 0; top: 0; bottom: 0; background: rgba(20,24,40,.45); display: flex; flex-direction: column; justify-content: flex-end; z-index: 20; }
+  .sheet { background: var(--bg-surface); border-radius: 20px 20px 0 0; padding: 18px 16px 22px; max-height: 86%; overflow-y: auto; }
+  .sheet::-webkit-scrollbar { width: 0; }
+  .sheet-grab { width: 40px; height: 5px; border-radius: 3px; background: var(--border); margin: 0 auto 12px; }
+  .sheet-title { font-size: 15px; font-weight: 700; text-align: center; margin-bottom: 14px; }
+  .sheet-row { margin-bottom: 14px; }
+  .sheet-row:last-child { margin-bottom: 0; }
+  .sheet-label { font-size: 11.5px; color: var(--text-muted); margin-bottom: 7px; }
+  .sheet-actions { display: flex; gap: 10px; margin-top: 16px; }
+  .sheet-actions .btn-ghost { flex: 1; }
+  .sheet-actions .btn-primary { flex: 2; }
+  .switch { position: relative; width: 40px; height: 22px; border-radius: 11px; background: var(--border); transition: .2s; flex-shrink: 0; }
+  .switch.on { background: var(--brand); }
+  .switch::after { content: ''; position: absolute; top: 2px; left: 2px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: .2s; }
+  .switch.on::after { left: 20px; }
+  .switch-row { display: flex; align-items: center; gap: 10px; }
+  .switch-row .sw-label { font-size: 12.5px; color: var(--text-primary); }
+  .switch-row .sw-sub { font-size: 10px; color: var(--text-muted); margin-top: 2px; }
+  .switch-row .sw-text { flex: 1; }
+
+  /* 列表 */
+  .list-item { display: flex; align-items: center; gap: 10px; padding: 11px 0; border-bottom: 1px solid var(--border); font-size: 12.5px; }
+  .list-item:last-child { border-bottom: none; }
+  .li-main { flex: 1; min-width: 0; }
+  .li-title { font-weight: 600; font-size: 13px; }
+  .li-sub { font-size: 10.5px; color: var(--text-muted); margin-top: 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .li-right { text-align: right; flex-shrink: 0; }
+  .li-time { font-size: 10px; color: var(--text-muted); }
+  .badge { display: inline-block; font-size: 9.5px; border-radius: 5px; padding: 2px 7px; font-weight: 600; }
+  .badge.draft { background: #fdf3e3; color: var(--autumn); }
+  .badge.saved { background: #e8f5ec; color: var(--spring); }
+  .badge.new { background: var(--brand-soft); color: var(--brand); }
+  .badge.phase2 { background: var(--bg-elevated); color: var(--text-muted); }
+
+  /* AI 对话 */
+  .chat-list { display: flex; flex-direction: column; gap: 12px; }
+  .msg { display: flex; gap: 8px; }
+  .msg .avatar { width: 30px; height: 30px; border-radius: 50%; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 13px; }
+  .msg.user { flex-direction: row-reverse; }
+  .msg.user .avatar { background: var(--bg-elevated); }
+  .msg.ai .avatar { background: var(--brand); color: #fff; }
+  .bubble { max-width: 78%; border-radius: 12px; padding: 10px 12px; font-size: 12px; line-height: 1.75; }
+  .msg.user .bubble { background: var(--brand); color: #fff; border-top-right-radius: 4px; }
+  .msg.ai .bubble { background: var(--bg-surface); color: var(--text-primary); border-top-left-radius: 4px; }
+  .bubble h5 { font-size: 12px; color: var(--brand); margin: 8px 0 4px; }
+  .bubble h5:first-child { margin-top: 0; }
+  .bubble .dim { color: var(--text-muted); font-size: 10.5px; }
+  .chat-input { display: flex; gap: 8px; padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); background: var(--bg-surface); border-top: 1px solid var(--border); flex-shrink: 0; }
+  .chat-input .input { flex: 1; }
+  .chat-input .send { width: 64px; background: var(--brand); color: #fff; border-radius: 10px; font-size: 13px; display: flex; align-items: center; justify-content: center; font-weight: 600; }
+
+  /* 档案 */
+  .seg-scope { display: flex; background: var(--bg-elevated); border-radius: 10px; padding: 3px; margin-bottom: 10px; }
+  .seg-scope .seg-item { font-size: 12px; }
+  .type-bar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; }
+  .type-bar .chip { font-size: 11px; }
+  .type-bar .chip .n { opacity: .7; font-size: 9.5px; margin-left: 2px; }
+  .group-block { margin-bottom: 12px; }
+  .group-head { display: flex; align-items: center; font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+  .group-head .cnt { font-size: 10px; color: var(--text-muted); font-weight: 500; margin-left: 6px; }
+  .group-head .star { margin-left: auto; color: var(--autumn); font-size: 13px; }
+  .arch-card { background: var(--bg-surface); border-radius: 12px; padding: 12px; margin-bottom: 8px; }
+  .arch-card .ac-head { display: flex; align-items: baseline; margin-bottom: 6px; }
+  .arch-card .ac-name { font-size: 13px; font-weight: 700; }
+  .arch-card .ac-type { margin-left: auto; font-size: 9.5px; color: var(--brand); background: var(--brand-soft); border-radius: 5px; padding: 2px 7px; }
+  .arch-card .ac-meta { font-size: 10.5px; color: var(--text-muted); line-height: 1.7; }
+
+  /* 首页菜单示意 */
+  .home-demo { height: 100%; display: flex; flex-direction: column; }
+  .home-tabbar { display: flex; align-items: center; background: var(--bg-surface); border-bottom: 1px solid var(--border); padding: 0 12px; height: 52px; position: relative; flex-shrink: 0; overflow: hidden; }
+  .home-tab { flex-shrink: 0; min-width: 58px; height: 100%; display: flex; align-items: center; justify-content: center; font-size: 13.5px; color: var(--text-muted); position: relative; }
+  .home-tab.on { color: var(--brand); font-weight: 700; }
+  .home-tab.on::after { content: ''; position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); width: 22px; height: 4px; border-radius: 2px; background: var(--brand); }
+  .home-tab.new { color: var(--summer); font-weight: 700; }
+  .home-more { margin-left: auto; width: 40px; text-align: center; font-size: 14px; color: var(--text-muted); flex-shrink: 0; }
+  .home-body { flex: 1; padding: 18px 14px; }
+  .home-hint { background: var(--bg-surface); border-radius: 14px; padding: 18px 16px; font-size: 12px; color: var(--text-secondary); line-height: 1.9; }
+  .home-hint b { color: var(--text-primary); }
+  .home-hint .go { color: var(--brand); font-weight: 600; }
+  .callout { position: absolute; font-size: 10.5px; line-height: 1.6; background: #fff7e8; border: 1.5px dashed var(--summer); color: #8a4a2a; border-radius: 10px; padding: 8px 10px; max-width: 170px; z-index: 5; }
+  .callout b { color: var(--summer); }
+
+  /* 降级链 */
+  .chain { display: flex; flex-direction: column; gap: 0; }
+  .chain-node { display: flex; align-items: center; gap: 10px; background: var(--bg-surface); border: 1.5px solid var(--brand); border-radius: 12px; padding: 10px 12px; }
+  .chain-node .cn-idx { width: 22px; height: 22px; border-radius: 50%; background: var(--brand); color: #fff; font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .chain-node .cn-main { flex: 1; min-width: 0; }
+  .chain-node .cn-name { font-size: 12.5px; font-weight: 700; }
+  .chain-node .cn-sub { font-size: 10px; color: var(--text-muted); margin-top: 2px; line-height: 1.5; }
+  .chain-node .cn-tag { font-size: 9.5px; border-radius: 5px; padding: 2px 7px; font-weight: 600; flex-shrink: 0; }
+  .chain-node .cn-tag.skill { background: var(--brand-soft); color: var(--brand); }
+  .chain-node .cn-tag.agent { background: var(--bg-elevated); color: var(--text-secondary); }
+  .chain-node.last { border-style: dashed; border-color: var(--text-muted); }
+  .chain-node.last .cn-idx { background: var(--text-muted); }
+  .chain-arrow { align-self: flex-start; margin: 4px 0 4px 21px; color: var(--text-muted); font-size: 14px; line-height: 1; }
+  .chain-fail { font-size: 9px; color: var(--summer); margin-left: 21px; padding: 1px 0 3px; }
+
+  /* 地支关系小图 */
+  .zhi-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+  .zhi-cell { text-align: center; font-size: 12.5px; font-weight: 700; padding: 7px 0; border-radius: 8px; background: var(--bg-elevated); color: var(--text-secondary); border: 1.5px solid transparent; }
+  .zhi-cell.on { background: var(--brand-soft); border-color: var(--brand); color: var(--brand); }
+  .rel-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+  .rel-chip { font-size: 10.5px; border-radius: 6px; padding: 3px 8px; background: var(--bg-elevated); color: var(--text-secondary); }
+  .rel-chip b { color: var(--brand); }
+
+  /* 架构页脚说明 */
+  .notes { max-width: 1320px; margin: 48px auto 0; }
+  .notes h2 { font-size: 18px; margin-bottom: 16px; }
+  .notes-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  .note { background: var(--bg-surface); border-radius: 12px; padding: 18px 20px; }
+  .note h3 { font-size: 14px; margin-bottom: 10px; color: var(--brand); }
+  .note ul { list-style: none; }
+  .note li { font-size: 12.5px; color: var(--text-secondary); line-height: 1.9; padding-left: 14px; position: relative; }
+  .note li::before { content: "·"; position: absolute; left: 2px; color: var(--brand); font-weight: 700; }
+  .note li code { background: var(--bg-elevated); padding: 0 4px; border-radius: 3px; font-size: 11.5px; }
+  .note .p0 { color: var(--summer); font-weight: 600; }
+  .note .p1 { color: var(--autumn); font-weight: 600; }
+  .note .p2 { color: var(--text-muted); font-weight: 600; }
+  .note .data { color: var(--winter); font-weight: 600; }
+</style>
+</head>
+<body>
+
+<div class="doc-head">
+  <h1>大六壬模块设计稿 v1<span class="todo">待确认 · 确认后才写代码</span></h1>
+  <p>
+    首页【奇门】右侧、【风水】左侧新增【大六壬】菜单（sort=27，route 型直达起课页）。功能对齐 <code>docs/大六壬</code> 参考应用与元亨利贞网排盘体系：
+    <b>起课 → 排盘 → 断课 → 归档</b> 主流程 + 辅助工具 / 课体辞典 / 起课历史 / 档案中心 辅助。
+    排盘口径按《大六壬大全》常规法（月将按中气、十干寄宫、九宗门立传、昼夜贵人），两个经典案例已双引擎实测校验。
+    用户名称 / 分组 / 标签完全复用档案中心既有体系（<code>divination_type=3</code>，档案页早已预留「大六壬」门类）。
+    AI 断课候选 7 个 skill 全部实测，选 3 个接入 + 纯 agent 兜底（config.json 多组降级，见界面 12）。
+    每屏标注了落库位置；盘面为<b>示例数据</b>（以 2026-10-24 12:00 午时起课演示：辛未日 · 甲午时 · 月将卯太冲 · 昼占），已按双参照引擎实算校验。详细方案见《大六壬开发文档.md》。
+  </p>
+</div>
+
+<!-- ================= 信息架构 ================= -->
+<div class="arch">
+  <h2>信息架构<span>菜单接入 → 主流程 → 辅助入口 → 数据落点</span></h2>
+  <div class="arch-flow">
+    <div class="arch-node main">
+      <b>首页菜单【大六壬】</b>
+      <span>sort=27，奇门(25)与风水(30)之间<br>route 型 → /pages/daliuren/index</span>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-node">
+      <b>起课首页</b>
+      <span>起课时间（此刻/自选，默认此刻）<br>所占之事 · 课主 · 分组标签</span>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-node">
+      <b>排盘结果</b>
+      <span>天地盘（12 宫天将）<br>四课 · 三传 · 课体 · 神煞</span>
+    </div>
+    <div class="arch-arrow">→</div>
+    <div class="arch-node">
+      <b>AI 断课 / 保存</b>
+      <span>agent-chat 流式断课<br>保存后进档案中心</span>
+    </div>
+  </div>
+  <div class="arch-row">
+    <div class="arch-sub"><b>时间直填</b> · 此刻/自选(公/农历)/活时(P1) · 默认此刻 · 真太阳时(城市/经度)</div>
+    <div class="arch-sub"><b>起课设置</b> · 月将(自动/手动) · 涉害取法 · 贵人口径 · 昼夜贵</div>
+    <div class="arch-sub"><b>四课三传</b> · 贼克/比用/涉害/遥克/昴星/别责/八专/伏吟/返吟</div>
+    <div class="arch-sub"><b>十二天将</b> · 昼夜贵人 · 顺逆布将 · 六亲遁干</div>
+    <div class="arch-sub"><b>神煞课体</b> · 旬空/驿马/丁马 · 别责/斩关/元首/重审…</div>
+    <div class="arch-sub"><b>起课历史</b> · 草稿列表（draft=true）</div>
+    <div class="arch-sub"><b>档案中心</b> · 已有页，门类切「大六壬」</div>
+    <div class="arch-sub"><b>辅助工具 / 课体辞典 / 长图</b> · P1 / P2</div>
+  </div>
+  <div class="arch-legend">图例：
+    <i class="i1"></i>P0 主流程
+    <i class="i2"></i>P1 辅助
+    <i class="i3"></i>P2 二期
+  </div>
+</div>
+
+<div class="screens">
+
+  <!-- ============ 界面 1：首页菜单栏 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 1 · <b>首页菜单栏</b>（新增【大六壬】）
+      <span class="db">菜单 7 → 8；大六壬落 sort=27，奇门右侧、风水左侧</span>
+    </div>
+    <div class="phone">
+      <div class="home-demo">
+        <div style="height: 44px; background: var(--bg-surface);"></div>
+        <div class="home-tabbar">
+          <div class="home-tab on">命理</div>
+          <div class="home-tab">六爻</div>
+          <div class="home-tab">奇门</div>
+          <div class="home-tab new" style="position: relative;">大六壬
+            <div class="callout" style="top: 54px; left: 50%; transform: translateX(-50%);">
+              <b>新增菜单</b><br>点它直接进入<br>「大六壬起课」页
+            </div>
+          </div>
+          <div class="home-tab">风水</div>
+          <div class="home-tab">看相</div>
+          <div class="home-tab">择吉</div>
+          <div class="home-tab">起名</div>
+          <div class="home-more">···</div>
+        </div>
+        <div class="home-body">
+          <div class="home-hint">
+            <b>菜单数据来源不变</b>（后端 miniapp_menu 表 + 前端 manifest 同步新增）：<br>
+            · 接口模式：<code>miniapp_menu</code> 新记录（code=daliuren, sort=27, route → /pages/daliuren/index）<br>
+            · 本地兜底：<code>src/modules/daliuren/manifest.ts</code> + registry +1 行<br>
+            · 语言包：<code>menu.daliuren = 大六壬</code><br><br>
+            <b>溢出兼容</b>：菜单放不下时收进右侧「···」下拉，大六壬入口仍可达（首页已有测量逻辑，无需改动）。<br><br>
+            <span class="go">点【大六壬】→ 进入界面 2 起课首页</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 2：起课首页 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 2 · <b>大六壬起课</b>（index）
+      <span class="db">提交时写 archive_profile（divination_type=3 草稿）</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">大六壬起课</text>
+        <text class="right">历史</text>
+      </div>
+      <div class="body">
+
+        <div class="card compact">
+          <div class="card-head">
+            <text class="card-title">课主</text>
+            <text class="head-hint">日干为求测人 · 可不填</text>
+          </div>
+          <div class="row-inline">
+            <div class="input">王先生</div>
+            <div class="seg seg-inline">
+              <text class="seg-item on">男</text>
+              <text class="seg-item">女</text>
+            </div>
+          </div>
+          <div class="field" style="margin-top: 9px;">
+            <div class="field-label">生年<span class="opt">选填 · 算了本命行年参与断课</span></div>
+            <div class="sel"><span class="sel-txt">1980 · 庚申</span><span class="sel-arrow">›</span></div>
+          </div>
+          <div class="tip">留空按「无名课」落库；六壬可为事而起，不强制填人。本命庚申 · 行年壬子（男一岁起丙寅顺数虚岁）</div>
+        </div>
+
+        <div class="card compact">
+          <div class="card-head">
+            <text class="card-title">所占之事</text>
+            <text class="head-hint">描述选填</text>
+          </div>
+          <div class="field">
+            <div class="field-label"><span class="req">*</span>占事类型</div>
+            <div class="row-inline">
+              <div class="sel"><span class="sel-txt">感情婚姻</span><span class="sel-arrow">▾</span></div>
+              <div class="sel"><span class="sel-txt">求婚</span><span class="sel-arrow">▾</span></div>
+            </div>
+            <div class="tip">两级联动选择：先选大类，小类列表随之联动更新</div>
+          </div>
+          <div class="input">和女友求婚能否成功</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">归档</text>
+            <text class="head-hint">分组 / 标签 / 备注</text>
+          </div>
+          <div class="chips">
+            <text class="chip link">分组：亲友团 ›</text>
+            <text class="chip link">标签：2 个 ›</text>
+          </div>
+          <div class="tip">备注：打算年底前求婚 · 交互与命理/六爻/奇门同款（复用 group/tag 弹层组件）</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">起课时间</text>
+            <text class="head-hint">页内直填 · 默认即此刻</text>
+          </div>
+          <div class="tabs" style="margin-bottom: 10px;">
+            <text class="tab on">此刻</text>
+            <text class="tab">自选</text>
+            <text class="tab">活时<text style="font-size:9px;color:var(--text-muted);margin-left:2px">P1</text></text>
+          </div>
+          <div class="time-hero">
+            <div class="th-ico">☰</div>
+            <div>
+              <div class="th-main">2026年10月24日 12:00</div>
+              <div class="th-sub">农历九月十五 · 午时 · 霜降（10-23 17:37 交节）</div>
+            </div>
+          </div>
+          <div class="pill-row">
+            <div class="pill">四柱 <b>丙午 戊戌 辛未 甲午</b></div>
+            <div class="pill">月将 <b>卯 · 太冲</b></div>
+            <div class="pill">昼夜 <b>昼占</b></div>
+            <div class="pill">课象 <b>别责课</b></div>
+          </div>
+          <div class="tip">进入即预填当前时间，可直接起课；改时间实时重算（纯本地计算，无弹窗无确认）</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">起课设置</text>
+            <text class="head-hint" style="color: var(--brand); font-weight: 600;">展开 ⌄</text>
+          </div>
+          <div class="sum-line" style="font-size: 11.5px; line-height: 1.9;">
+            当前口径：<b>正时课 · 月将自动（按中气） · 涉害按深度 · 甲戊庚牛羊(壬癸蛇兔) · 昼夜按卯酉自动</b>
+          </div>
+          <div class="tip">点摘要行在页内原地展开完整设置（见界面 4），不占独立页面、不弹层</div>
+        </div>
+
+        <button class="btn-primary">开始起课</button>
+        <div class="tip" style="text-align: center; margin-top: 8px;">起课即建档（草稿 = 起课历史），保存后才进档案</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 3：起课时间 · 页内直填 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 3 · <b>起课时间 · 页内直填</b>（自选态）
+      <span class="db">先选起课地点 → 后出现真太阳时开关；换算实时预览</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">大六壬起课</text>
+        <text class="right">历史</text>
+      </div>
+      <div class="body" style="padding-top: 0;">
+        <div class="card" style="opacity: .35;">
+          <div class="card-head">
+            <text class="card-title">课主</text>
+            <text class="head-hint">日干为求测人</text>
+          </div>
+          <div class="row-inline">
+            <div class="input readonly">王先生</div>
+            <div class="seg seg-inline">
+              <text class="seg-item on">男</text>
+              <text class="seg-item">女</text>
+            </div>
+          </div>
+        </div>
+        <div class="card" style="border-color: var(--brand);">
+          <div class="card-head">
+            <text class="card-title">起课时间</text>
+            <text class="head-hint" style="color: var(--brand); font-weight: 600;">自选态</text>
+          </div>
+          <div class="tabs" style="margin-bottom: 10px;">
+            <text class="tab">此刻</text>
+            <text class="tab on">自选</text>
+            <text class="tab">活时<text style="font-size:9px;color:var(--text-muted);margin-left:2px">P1</text></text>
+          </div>
+          <div class="field">
+            <div class="field-label">历法</div>
+            <div class="seg">
+              <text class="seg-item on">公历</text>
+              <text class="seg-item">农历</text>
+            </div>
+          </div>
+          <div class="field">
+            <div class="field-label">所选时间 <text style="float: right; color: var(--brand); font-weight: 600;">此刻 ›</text></div>
+            <div class="input readonly" style="text-align: center; font-weight: 600;">2026年10月24日（星期五）12:00</div>
+          </div>
+          <div class="field">
+            <div class="field-label">起课地点</div>
+            <div class="list-item" style="border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px;">
+              <div class="li-main">
+                <div class="li-title" style="font-size: 12.5px;">河北省 保定市 安国市</div>
+                <div class="li-sub">经度 115.32°E · 时差 -18.7 分钟</div>
+              </div>
+              <div class="li-right" style="color: var(--brand);">›</div>
+            </div>
+          </div>
+          <div class="field">
+            <div class="switch-row">
+              <div class="switch on"></div>
+              <div class="sw-text">
+                <div class="sw-label">真太阳时</div>
+                <div class="sw-sub">按上面所选起课地经度换算（未选地点时置灰，默认北京时间）</div>
+              </div>
+            </div>
+          </div>
+          <div class="field" style="margin-bottom: 0;">
+            <div class="field-label">换算预览</div>
+            <div class="pill-row" style="margin-top: 0;">
+              <div class="pill">真太阳时 <b>11:41</b></div>
+              <div class="pill">四柱 <b>丙午 戊戌 辛未 甲午</b></div>
+              <div class="pill">月将 <b>卯 · 太冲</b></div>
+              <div class="pill">课象 <b>别责课 · 昼占</b></div>
+            </div>
+          </div>
+          <div class="tip">时辰以真太阳时定（11:41 仍属午时）；跨时辰边界时预览会同步换将换课象</div>
+        </div>
+        <button class="btn-primary">开始起课</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 4：起课设置 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 4 · <b>起课设置</b>（页内展开）
+      <span class="db">默认月将自动 · 涉害按深度 · 甲戊庚牛羊(壬癸蛇兔) · 昼夜自动</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">大六壬起课</text>
+        <text class="right">历史</text>
+      </div>
+      <div class="body" style="padding-top: 0;">
+        <div class="card" style="opacity: .35;">
+          <div class="card-head">
+            <text class="card-title">课主</text>
+            <text class="head-hint">日干为求测人</text>
+          </div>
+          <div class="row-inline">
+            <div class="input readonly">王先生</div>
+            <div class="seg seg-inline">
+              <text class="seg-item on">男</text>
+              <text class="seg-item">女</text>
+            </div>
+          </div>
+        </div>
+        <div class="card" style="border-color: var(--brand);">
+          <div class="card-head">
+            <text class="card-title">起课设置</text>
+            <text class="head-hint" style="color: var(--brand); font-weight: 600;">收起 ⌃</text>
+          </div>
+
+          <div class="field">
+            <div class="field-label">起课方式</div>
+            <div class="chips">
+              <text class="chip on">正时课</text>
+              <text class="chip lock">活时课 P1</text>
+              <text class="chip lock">自定义 P1</text>
+            </div>
+            <div class="tip">正时课 = 按起课时刻起课（默认）；活时课随机取占时；自定义可手工指定日月将（专家模式）</div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">月将选取</div>
+            <div class="seg">
+              <text class="seg-item on">自动（按中气）</text>
+              <text class="seg-item">手动</text>
+            </div>
+            <div class="tip">月将按中气换将（霜降后 = 卯太冲）；手动为低频专家场景，点开为十二将选择器</div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">涉害取法</div>
+            <div class="seg">
+              <text class="seg-item on">根据深度</text>
+              <text class="seg-item">直取孟仲</text>
+            </div>
+            <div class="tip">多克时取受克深者；俱深时按「取孟 → 取仲」定初传（《大六壬大全》常规法）</div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">贵人选取</div>
+            <div class="chips">
+              <text class="chip on">甲戊庚牛羊(壬癸蛇兔)</text>
+              <text class="chip">甲戊庚牛羊(壬癸兔蛇)</text>
+              <text class="chip">甲羊戊庚牛(壬兔癸蛇)</text>
+            </div>
+            <div class="tip">三种昼夜贵人分配口径，默认第一种（与两套参照引擎一致）</div>
+          </div>
+
+          <div class="field">
+            <div class="field-label">昼夜贵</div>
+            <div class="seg">
+              <text class="seg-item on">按卯酉时分(自动)</text>
+              <text class="seg-item">昼贵</text>
+              <text class="seg-item">夜贵</text>
+            </div>
+            <div class="tip">日出卯入日酉，自动判定昼占/夜占；夜局需慎时可以手动指定</div>
+          </div>
+
+          <div class="sheet-actions" style="margin-top: 12px;">
+            <button class="btn-ghost">恢复默认</button>
+            <button class="btn-primary">收起面板</button>
+          </div>
+        </div>
+        <button class="btn-primary">开始起课</button>
+        <div class="tip" style="text-align: center; margin-top: 8px;">起课即建档（草稿 = 起课历史），保存后才进档案</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 5：综合盘面（一屏全览） ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 5 · <b>综合盘面</b>（result 首屏）
+      <span class="db">四柱 → 三传 → 四课 → 天地盘 → 本命行年，一屏按断课顺序读</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">辛未日 · 别责课</text>
+        <text class="right">⋯</text>
+      </div>
+      <div class="body">
+
+        <!-- ① 四柱 + 起课信息 -->
+        <div class="card ov-card">
+          <div class="ov-pillars">
+            <div class="pl"><span class="k">年</span><span class="v">丙午</span></div>
+            <div class="pl"><span class="k">月</span><span class="v">戊戌</span></div>
+            <div class="pl day"><span class="k">日</span><span class="v">辛未</span></div>
+            <div class="pl"><span class="k">时</span><span class="v">甲午</span></div>
+          </div>
+          <div class="ov-meta">
+            公历 2026-10-24 11:56 · 正时课 · 农历九月十五<br>
+            <i>月将卯（太冲）加午时</i> · 昼占 · 昼贵午逆布 · 甲子旬 空 <u>戌亥</u><br>
+            驿马 <i>巳</i> · 丁马 <i>卯</i> · 课主 王先生（男 · 庚申年生）· 所占：求婚
+          </div>
+        </div>
+
+        <!-- ② 三传 + 四课（首屏必看） -->
+        <div class="card ov-card">
+          <div class="ov-sec">
+            <div class="ov-sec-t">三传<span class="h">初传发用 → 中传过程 → 末传结果</span></div>
+            <div class="ch first">
+              <span class="p">初</span><span class="lq">子孙</span>
+              <span class="gz"><i>空</i>亥</span><span class="j xiong">白虎</span>
+              <span class="n">发用 · 支三合前位 · 空亡</span>
+            </div>
+            <div class="ch">
+              <span class="p">中</span><span class="lq">父母</span>
+              <span class="gz"><i>辛</i>未</span><span class="j ji">天后</span>
+              <span class="n">干上神</span>
+            </div>
+            <div class="ch">
+              <span class="p">末</span><span class="lq">父母</span>
+              <span class="gz"><i>辛</i>未</span><span class="j ji">天后</span>
+              <span class="n">与中传同宫</span>
+            </div>
+          </div>
+
+          <div class="ov-sec">
+            <div class="ov-sec-t">四课<span class="h">← 右起为一课（日干）· 课 2 = 课 3 → 四课不备</span></div>
+            <div class="ke4">
+              <div class="ke4-c"><span class="i">四</span><span class="j xiong">青龙</span><span class="s">丑</span><span class="x">辰</span></div>
+              <div class="ke4-c"><span class="i">三</span><span class="j xiong">朱雀</span><span class="s">辰</span><span class="x">未</span></div>
+              <div class="ke4-c"><span class="i">二</span><span class="j xiong">朱雀</span><span class="s">辰</span><span class="x">未</span></div>
+              <div class="ke4-c on"><span class="i">一</span><span class="j ji">天后</span><span class="s">未</span><span class="x gan">辛</span></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ③ 天地盘 4×4（中宫 2×2 放日柱/局/课体） -->
+        <div class="card ov-card">
+          <div class="pan-head" style="margin-bottom: 6px;">
+            <text class="pan-title" style="font-size: 12.5px;">天地盘</text>
+            <text class="pan-hint">寅起左上顺时针 · 点宫看详情</text>
+          </div>
+          <div class="tdp4">
+            <div class="tdp-cell sc"><span class="j xiong">白虎<b>初</b></span><span class="tian"><em>○</em>亥</span><span class="di">寅</span></div>
+            <div class="tdp-cell"><span class="j xiong">天空</span><span class="dun">甲</span><span class="tian">子</span><span class="di">卯</span></div>
+            <div class="tdp-cell"><span class="j ji">青龙</span><span class="dun">乙</span><span class="tian">丑</span><span class="di">辰</span></div>
+            <div class="tdp-cell"><span class="j xiong">勾陈</span><span class="dun">丙</span><span class="tian">寅</span><span class="di">巳</span></div>
+            <div class="tdp-cell"><span class="j ji">太常</span><span class="tian"><em>○</em>戌</span><span class="di">丑</span></div>
+            <div class="tdp-mid">
+              <div class="r">辛未日</div>
+              <div class="j2">第四局</div>
+              <div class="kt">课体 <b>别责</b></div>
+            </div>
+            <div class="tdp-cell"><span class="j ji">六合</span><span class="dun">丁</span><span class="tian">卯</span><span class="di">午</span></div>
+            <div class="tdp-cell"><span class="j xiong">玄武</span><span class="dun">癸</span><span class="tian">酉</span><span class="di">子</span></div>
+            <div class="tdp-cell"><span class="j xiong">朱雀</span><span class="dun">戊</span><span class="tian">辰</span><span class="di">未</span></div>
+            <div class="tdp-cell"><span class="j ji">太阴</span><span class="dun">壬</span><span class="tian">申</span><span class="di">亥</span></div>
+            <div class="tdp-cell sc"><span class="j ji">天后<b>中末</b></span><span class="dun">辛</span><span class="tian">未</span><span class="di">戌</span></div>
+            <div class="tdp-cell"><span class="j ji">贵人</span><span class="dun">庚</span><span class="tian">午</span><span class="di">酉</span></div>
+            <div class="tdp-cell"><span class="j xiong">螣蛇</span><span class="dun">己</span><span class="tian">巳</span><span class="di">申</span></div>
+          </div>
+          <div class="ov-foot">
+            <span>本命 <b>庚申</b></span><span>行年 <b>壬子</b></span><span>男命</span>
+            <span class="sp">大字天盘 · 小字地盘 · ○ 旬空</span>
+          </div>
+        </div>
+
+        <div class="btn-row" style="display: flex; gap: 8px;">
+          <button class="btn-primary" style="flex: 2;">AI 断课</button>
+          <button class="btn-ghost" style="flex: 1;">保存到命例库</button>
+        </div>
+        <div class="tip" style="text-align: center; margin-top: 6px;">下滑看四课逐课详解与象意；起课即记入历史，保存后才纳入档案</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 6：四课与三传 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 6 · <b>四课 · 三传 · 逐课详解</b>（result 同页下滑）
+      <span class="db">三传宫：初传寅宫(天盘亥) · 中末传戌宫(天盘未)</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">大六壬排盘</text>
+        <text class="right">⋯</text>
+      </div>
+      <div class="body">
+
+        <div class="card">
+          <div class="pan-head">
+            <text class="pan-title">三传</text>
+            <text class="pan-hint">别责课（四课不备）· 柔日取支三合前位</text>
+          </div>
+          <div class="sc-cards">
+            <div class="sc-card">
+              <span class="sc-pos">初传 · 发用</span>
+              <div class="sc-zhi">亥</div>
+              <div class="sc-j xiong">白虎</div>
+              <div class="sc-meta">子孙 · 旬空<br>未→亥（支三合前位）</div>
+            </div>
+            <div class="sc-card">
+              <span class="sc-pos">中传</span>
+              <div class="sc-zhi">未</div>
+              <div class="sc-j ji">天后</div>
+              <div class="sc-meta">父母 · 遁干辛<br>干上神</div>
+            </div>
+            <div class="sc-card">
+              <span class="sc-pos">末传</span>
+              <div class="sc-zhi">未</div>
+              <div class="sc-j ji">天后</div>
+              <div class="sc-meta">父母 · 遁干辛<br>与中传同宫</div>
+            </div>
+          </div>
+          <div class="tip">缘起看初传（亥空 + 白虎，主虚惊、道路，且落空 → 事多虚悬）、过程看中传、结果看末传；中末同宫 = 事体归结于一处</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">四课</text>
+            <text class="head-hint">一课在上 · 与三传同行高亮</text>
+          </div>
+          <table class="ke">
+            <tr><th style="width:36px">课</th><th>上神</th><th>天将</th><th>关系</th><th>下神</th><th>六亲</th></tr>
+            <tr class="hl"><td>一课</td><td><span class="ke-shang">未</span></td><td><span class="ke-rel sheng">天后</span></td><td><span class="ke-rel sheng">生</span></td><td><span class="ke-xia">辛</span></td><td class="lq">日干</td></tr>
+            <tr><td>二课</td><td><span class="ke-shang">辰</span></td><td><span class="ke-rel bi">朱雀</span></td><td><span class="ke-rel bi">比</span></td><td><span class="ke-xia">未</span></td><td class="lq">父母</td></tr>
+            <tr><td>三课</td><td><span class="ke-shang">辰</span></td><td><span class="ke-rel bi">朱雀</span></td><td><span class="ke-rel bi">比</span></td><td><span class="ke-xia">未</span></td><td class="lq">父母</td></tr>
+            <tr><td>四课</td><td><span class="ke-shang">丑</span></td><td><span class="ke-rel bi">青龙</span></td><td><span class="ke-rel bi">比</span></td><td><span class="ke-xia">辰</span></td><td class="lq">父母</td></tr>
+          </table>
+          <div class="tip">四课无贼克、无遥克，且课 2 = 课 3（四课不备）→ 入别责；辛为柔日，取支三合前位 亥 发用，中末传皆取干上神 未</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">逐课详解</text>
+            <text class="head-hint">点任一课展开</text>
+          </div>
+          <div class="sect" style="background: var(--bg-elevated); border-radius: 10px; padding: 10px 12px;">
+            <div style="display: flex; align-items: center; font-size: 12px; font-weight: 600;">一课 · 未上神 / 辛日干 <text style="margin-left: auto; font-size: 10px; color: var(--brand); font-weight: 500;">收起</text></div>
+            <div style="font-size: 11px; color: var(--text-secondary); line-height: 1.8; margin-top: 8px;">
+              上神 <b style="color:var(--summer)">未</b>（天后）临日干 <b>辛</b>：未土生辛金，下生上为「生」——事体有扶助之象。<br>
+              天将 <b style="color:var(--summer)">天后</b>主恩泽、妇女——问求婚正应人事；未为父母爻，主文书、名分。<br>
+              干上神居天后，求测人这边先有意向，待对方回应。
+            </div>
+          </div>
+          <div class="tip">点宫 / 点课均可展开：天将象意 + 天地盘干 + 六亲 + 生克 + 旺衰（当令/相/休/囚/死）</div>
+        </div>
+
+        <div class="btn-row" style="display: flex; gap: 8px;">
+          <button class="btn-primary" style="flex: 2;">AI 断课</button>
+          <button class="btn-ghost" style="flex: 1;">保存到命例库</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 7：AI 断课 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 7 · <b>AI 断课</b>（chat，复用 agent-chat）
+      <span class="db">首条消息注入整课 JSON；config.json daliuren 段多组降级</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">AI 断课</text>
+        <text class="right">⋯</text>
+      </div>
+      <div class="body">
+        <div class="card">
+          <div class="card-head" style="margin-bottom: 10px;">
+            <text class="card-title">AI 分析</text>
+            <text class="head-hint" style="background: #e8f5ec; color: var(--spring); padding: 3px 8px; border-radius: 6px; font-weight: 600;">已完成</text>
+          </div>
+          <div class="chat-list">
+            <div class="msg user">
+              <div class="avatar">我</div>
+              <div class="bubble">和女友求婚能否成功？</div>
+            </div>
+            <div class="msg ai">
+              <div class="avatar">壬</div>
+              <div class="bubble">
+                <h5>一、缘起（初传）</h5>
+                初传申金（太阴）发用，为日干辛之兄弟。太阴主阴私、谋划——此事你先在私下盘算，未正式摆上台面。申为传送，主口信传言，事起于沟通。<br>
+                <h5>二、过程（中传）</h5>
+                中传未土（天后）生日干，为父母爻，主名分、文书。天后加临，主女方柔顺有情，过程以和悦为主，无激烈争执。<br>
+                <h5>三、结果（末传）</h5>
+                末传仍归未土天后，生我之气不断——事体有成就之象，中末同宫，结局与过程一致，归于和合。<br>
+                <h5>四、应期与方位</h5>
+                应期看末传之合（午）与填实之日，约一个月内；南方（午）为贵人方，求婚宜择此方。<br>
+                <h5>五、建议</h5>
+                主动表达、借媒人（六合/太阴为媒）传话更顺；勿在对方忙碌时仓促提出。<br>
+                <span class="dim">以上仅供传统文化研究参考，不构成任何决策建议。</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">继续追问</text>
+            <text class="head-hint">多轮对话</text>
+          </div>
+          <div class="input" style="color: var(--text-muted)">例：那对方父母态度如何？</div>
+          <div class="tip">追问自动带上下文；整课数据 + 所占之事随首条消息注入，用户看不到 prompt</div>
+        </div>
+        <div class="chat-input">
+          <div class="input" style="color: var(--text-muted)">输入追问…</div>
+          <div class="send">发送</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 8：起课历史 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 8 · <b>起课历史</b>（history）
+      <span class="db">读 archive_profile（divination_type=3 & draft=true）</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">起课历史</text>
+        <text class="right">清空</text>
+      </div>
+      <div class="body">
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">最近起课</text>
+            <text class="head-hint">起课即记 · 不含 AI 解读</text>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">壬申日 辰时 <span class="badge draft">草稿</span></div>
+              <div class="li-sub">丙午 戊戌 壬申 甲辰 · 元首课（退茹）戌→酉→申 · 月将卯</div>
+            </div>
+            <div class="li-time">今天 08:23</div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">辛未日 午时 <span class="badge saved">已存</span></div>
+              <div class="li-sub">丙午 戊戌 辛未 甲午 · 别责课 亥→未→未 · 月将卯</div>
+            </div>
+            <div class="li-time">昨天 12:00</div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">庚午日 巳时 <span class="badge draft">草稿</span></div>
+              <div class="li-sub">丙午 戊戌 庚午 辛巳 · 见机课（取孟）午→辰→寅 · 月将卯</div>
+            </div>
+            <div class="li-time">10-23 10:24</div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">己巳日 戌时 <span class="badge draft">草稿</span></div>
+              <div class="li-sub">丙午 戊戌 己巳 甲戌 · 比用课（知一）巳→戌→卯 · 月将卯</div>
+            </div>
+            <div class="li-time">10-22 20:15</div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">戊辰日 卯时 <span class="badge saved">已存</span></div>
+              <div class="li-sub">丙午 戊戌 戊辰 乙卯 · 伏吟课 巳→申→寅 · 月将卯</div>
+            </div>
+            <div class="li-time">10-21 07:40</div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">与个人档案的区别</text>
+          </div>
+          <div class="sum-line" style="font-size: 11.5px; line-height: 1.9;">
+            <b>历史</b>：起课即自动记录，无需登录，本机可见；<br>
+            <b>档案</b>：点「保存到命例库」才写入，需登录，可跨设备、可分组打标签。
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 9：档案中心 · 大六壬 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 9 · <b>档案中心 · 大六壬</b>（已有页）
+      <span class="db">门类切「大六壬」（TYPE_LABEL 3 早已预留）</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">档案</text>
+        <text class="right">管理</text>
+      </div>
+      <div class="body">
+        <div class="seg-scope">
+          <text class="seg-item">全部</text>
+          <text class="seg-item on">大六壬</text>
+        </div>
+        <div class="type-bar">
+          <text class="chip">八字 12</text>
+          <text class="chip">奇门 8</text>
+          <text class="chip on">大六壬 5</text>
+          <text class="chip">紫微 0</text>
+          <text class="chip">六爻 21</text>
+          <text class="chip">梅花 3</text>
+        </div>
+        <div class="group-block">
+          <div class="group-head">亲友团 <span class="cnt">2 例</span><span class="star">★</span></div>
+          <div class="arch-card">
+            <div class="ac-head">
+              <text class="ac-name">王先生 · 求婚</text>
+              <text class="ac-type">大六壬</text>
+            </div>
+            <div class="ac-meta">2026-10-24 午时 · 辛未日 别责课 亥→未→未<br>标签：感情 · 择期 ｜ AI 断课 1 条</div>
+          </div>
+          <div class="arch-card">
+            <div class="ac-head">
+              <text class="ac-name">李女士 · 求职</text>
+              <text class="ac-type">大六壬</text>
+            </div>
+            <div class="ac-meta">2026-10-18 申时 · 乙丑日 元首课 巳→丑→酉<br>标签：工作 ｜ AI 断课 2 条</div>
+          </div>
+        </div>
+        <div class="group-block">
+          <div class="group-head">默认分组 <span class="cnt">3 例</span></div>
+          <div class="arch-card">
+            <div class="ac-head">
+              <text class="ac-name">无名课 · 寻物</text>
+              <text class="ac-type">大六壬</text>
+            </div>
+            <div class="ac-meta">2026-10-11 辰时 · 戊午日 伏吟课 巳→申→寅<br>备注：钥匙丢失</div>
+          </div>
+        </div>
+        <div class="tip" style="text-align: center;">点档案回看排盘 + 历史 AI 解读列表</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 10：辅助工具（P1） ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 10 · <b>辅助工具</b>（aux，P1）
+      <span class="db">用神提示 / 地支关系 / 长生十二宫 / 寄宫（纯本地查询）</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">辅助工具</text>
+        <text class="right">?</text>
+      </div>
+      <div class="body">
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">工具入口</text>
+            <text class="head-hint">对齐参考 App「辅助功能」</text>
+          </div>
+          <div class="chips">
+            <text class="chip on">用神提示</text>
+            <text class="chip">地支关系</text>
+            <text class="chip">长生十二宫</text>
+            <text class="chip">寄宫</text>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">用神提示</text>
+            <text class="head-hint">16 个主要类别</text>
+          </div>
+          <div class="field">
+            <div class="field-label">用神类别</div>
+            <div class="sel"><span class="sel-txt">恋爱婚姻</span><span class="sel-arrow">▾</span></div>
+          </div>
+          <div class="sect" style="background: var(--bg-elevated); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px;">
+            <div style="display: flex; align-items: center; font-size: 12px; font-weight: 600;">主要用神</div>
+            <div style="font-size: 11px; color: var(--text-secondary); line-height: 1.8; margin-top: 8px;">
+              男问婚姻取 <b>妻财</b>（我克者为妻财），兼看 <b>官鬼</b>（阻隔、情敌）；<br>
+              天将重 <b style="color:var(--spring)">青龙</b>（喜庆）、<b style="color:var(--spring)">天后</b>（恩泽妇女）、<b style="color:var(--spring)">六合</b>（和合婚姻）。
+            </div>
+          </div>
+          <div class="sect" style="background: var(--bg-elevated); border-radius: 10px; padding: 10px 12px;">
+            <div style="display: flex; align-items: center; font-size: 12px; font-weight: 600;">主要判别方法</div>
+            <div style="font-size: 11px; color: var(--text-secondary); line-height: 1.8; margin-top: 8px;">
+              三传生妻财爻则事顺；官鬼入传主有阻滞或竞争者；<br>
+              空亡临用神 = 见面拿不到，冲空填实为应期。
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">地支关系（示例）</text>
+            <text class="head-hint">点地支高亮全部关系</text>
+          </div>
+          <div class="zhi-grid">
+            <div class="zhi-cell">子</div>
+            <div class="zhi-cell">丑</div>
+            <div class="zhi-cell">寅</div>
+            <div class="zhi-cell">卯</div>
+            <div class="zhi-cell">辰</div>
+            <div class="zhi-cell">巳</div>
+            <div class="zhi-cell on">午</div>
+            <div class="zhi-cell">未</div>
+            <div class="zhi-cell">申</div>
+            <div class="zhi-cell">酉</div>
+            <div class="zhi-cell">戌</div>
+            <div class="zhi-cell">亥</div>
+          </div>
+          <div class="rel-row">
+            <div class="rel-chip">六合 <b>未</b></div>
+            <div class="rel-chip">三合 <b>寅 · 戌</b></div>
+            <div class="rel-chip">相冲 <b>子</b></div>
+            <div class="rel-chip">相害 <b>丑</b></div>
+            <div class="rel-chip">相刑 <b>午</b>（自刑）</div>
+          </div>
+          <div class="tip">刑 / 六合 / 三合 / 害 / 破 五类关系图形化查询（子酉、丑辰、寅亥、卯午、巳申、未戌为六破）</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">长生十二宫（示例）</text>
+            <text class="head-hint">按五行分页</text>
+          </div>
+          <div class="pill-row" style="margin-top: 0;">
+            <div class="pill">五行 <b>金 · 庚辛</b></div>
+          </div>
+          <div class="rel-row">
+            <div class="rel-chip">长生 <b>巳</b></div>
+            <div class="rel-chip">沐浴 <b>午</b></div>
+            <div class="rel-chip">冠带 <b>未</b></div>
+            <div class="rel-chip">临官 <b>申</b></div>
+            <div class="rel-chip">帝旺 <b>酉</b></div>
+            <div class="rel-chip">衰 <b>戌</b></div>
+            <div class="rel-chip">病 <b>亥</b></div>
+            <div class="rel-chip">死 <b>子</b></div>
+            <div class="rel-chip">墓 <b>丑</b></div>
+            <div class="rel-chip">绝 <b>寅</b></div>
+            <div class="rel-chip">胎 <b>卯</b></div>
+            <div class="rel-chip">养 <b>辰</b></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 11：课体辞典（P2） ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 11 · <b>课体辞典</b>（keti，P2）
+      <span class="db">九宗门课体判定与断义速查（各家说法显式标注）</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">课体辞典</text>
+        <text class="right">⋯</text>
+      </div>
+      <div class="body">
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">课体分类</text>
+            <text class="head-hint">共 60+ 课体</text>
+          </div>
+          <div class="chips">
+            <text class="chip on">九宗门</text>
+            <text class="chip">三传形状</text>
+            <text class="chip">格局</text>
+            <text class="chip">煞类</text>
+            <text class="chip">盘型</text>
+          </div>
+        </div>
+        <div class="card">
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">元首课 <span class="badge new">一上克下</span></div>
+              <div class="li-sub">事自上而下，领导之象；顺而行之则吉</div>
+            </div>
+            <div class="li-right" style="color: var(--brand);">›</div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">重审课 <span class="badge new">一下贼上</span></div>
+              <div class="li-sub">需反复斟酌；谋望成于再思，不宜躁进</div>
+            </div>
+            <div class="li-right" style="color: var(--brand);">›</div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">知一课 <span class="badge new">二克/比用</span></div>
+              <div class="li-sub">事有两岐，知一而定；取舍分明则吉</div>
+            </div>
+            <div class="li-right" style="color: var(--brand);">›</div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">涉害课 <span class="badge new">多克受深</span></div>
+              <div class="li-sub">牵涉面广，事多阻碍；详审轻重方有把握</div>
+            </div>
+            <div class="li-right" style="color: var(--brand);">›</div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">遥克课 <span class="badge new">蒿矢/弹射</span></div>
+              <div class="li-sub">远方来事，需等待；力浅难伤，后有效验</div>
+            </div>
+            <div class="li-right" style="color: var(--brand);">›</div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">昴星课 <span class="badge new">无克无遥</span></div>
+              <div class="li-sub">惊险宜静；阳日虎视、阴日冬蛇掩目</div>
+            </div>
+            <div class="li-right" style="color: var(--brand);">›</div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">别责课 <span class="badge new">课不备</span></div>
+              <div class="li-sub">借人而成，责在一方；柔日取支三合前位上神</div>
+            </div>
+            <div class="li-right" style="color: var(--brand);">›</div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">伏吟 / 返吟 <span class="badge new">d=0 / d=6</span></div>
+              <div class="li-sub">伏吟主守静、返吟主动荡；取传与常盘不同</div>
+            </div>
+            <div class="li-right" style="color: var(--brand);">›</div>
+          </div>
+        </div>
+        <div class="tip" style="text-align: center;">各家取法不一的课体（励德/游子/三光等）显式标注分歧，不自动判定——「工具该说不确定时就得说」</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 界面 12：AI 断课降级链 ============ -->
+  <div class="screen-wrap">
+    <div class="screen-label">界面 12 · <b>AI 断课 · 降级链</b>（config.json daliuren 段）
+      <span class="db">候选 7 个实测选 3 个接入 + 纯 agent 兜底；第一组无效自动换下一组</span>
+    </div>
+    <div class="phone">
+      <div class="navbar">
+        <text class="back">‹</text>
+        <text class="title">AI 断课 · 降级链</text>
+        <text class="right">⋯</text>
+      </div>
+      <div class="body">
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">config.json · daliuren</text>
+            <text class="head-hint">多组备选 · 按序降级</text>
+          </div>
+          <div style="background: var(--bg-elevated); border-radius: 10px; padding: 10px 12px; font-size: 10.5px; line-height: 1.8; color: var(--text-secondary); font-family: Consolas, Menlo, monospace;">
+            "daliuren": {<br>
+            &nbsp;&nbsp;"enabled": true,<br>
+            &nbsp;&nbsp;"skillName": "daliuren",<br>
+            &nbsp;&nbsp;"agentName": "default",<br>
+            &nbsp;&nbsp;"configs": [<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;{ "skillName": "daliuren",&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"agentName": "default" },<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;{ "skillName": "daliuren-ts",&nbsp;&nbsp;&nbsp;&nbsp;"agentName": "default" },<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;{ "skillName": "daliuren-mingpan","agentName": "default" },<br>
+            &nbsp;&nbsp;&nbsp;&nbsp;{ "skillName": "",&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;"agentName": "default" }<br>
+            &nbsp;&nbsp;]<br>
+            }
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">降级顺序</text>
+            <text class="head-hint">第一组无效 → 自动下一组</text>
+          </div>
+          <div class="chain">
+            <div class="chain-node">
+              <div class="cn-idx">1</div>
+              <div class="cn-main">
+                <div class="cn-name">daliuren</div>
+                <div class="cn-sub">本地 Skill（MIT）· 八步排盘 + 五问十步断课 + 课体辞典<br>实测：两经典案例逐字段一致（含《断案疏正》）</div>
+              </div>
+              <div class="cn-tag skill">skill</div>
+            </div>
+            <div class="chain-fail">skill 不存在 / 调用失败 / 超时 / 返回异常 ↓</div>
+            <div class="chain-node">
+              <div class="cn-idx">2</div>
+              <div class="cn-main">
+                <div class="cn-name">daliuren-ts</div>
+                <div class="cn-sub">本地 Skill（Apache-2.0）· liuren-ts-lib 引擎包装<br>实测：两经典案例逐字段一致（别责初传口径已对齐 = 取支本身）</div>
+              </div>
+              <div class="cn-tag skill">skill</div>
+            </div>
+            <div class="chain-fail">同上 ↓</div>
+            <div class="chain-node">
+              <div class="cn-idx">3</div>
+              <div class="cn-main">
+                <div class="cn-name">daliuren-mingpan</div>
+                <div class="cn-sub">远程 MCP 包装 · mingpan.bzwai.com/mcp（免部署）<br>实测：传中气后经典案例一致；课不备误判昴星（仅交叉校验）</div>
+              </div>
+              <div class="cn-tag skill">skill</div>
+            </div>
+            <div class="chain-fail">同上 ↓</div>
+            <div class="chain-node last">
+              <div class="cn-idx">4</div>
+              <div class="cn-main">
+                <div class="cn-name">纯 agent 断课</div>
+                <div class="cn-sub">无 skill：课体由前端引擎算好后随 prompt 注入<br>AI 只做解读——不依赖技能也能断课</div>
+              </div>
+              <div class="cn-tag agent">agent</div>
+            </div>
+          </div>
+          <div class="tip">与 liuyao / bazi 段同结构；断课规范：先课后断 → 类神先行 → 吉凶有据 → 应期方位 → 建议退路 → 免责声明</div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <text class="card-title">未接入候选（实测结论）</text>
+            <text class="head-hint">7 候选 → 3 接入</text>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">衍象坊 MCP</div>
+              <div class="li-sub">盘面一致，但源仓库已 404 且有 contract drift，无法自托管 → 观察名单</div>
+            </div>
+            <div class="li-right"><span class="badge phase2">备选</span></div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">zhouyi 周易三式</div>
+              <div class="li-sub">Go 二进制下载被网络策略拦截未实测，能力文档齐全 → 二期交叉参照</div>
+            </div>
+            <div class="li-right"><span class="badge phase2">备选</span></div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">dglijin liuren-skill</div>
+              <div class="li-sub">引擎简化（月将按农历月而非中气）+ 排盘脚本缺失 → 不接入</div>
+            </div>
+            <div class="li-right"><span class="badge phase2">排除</span></div>
+          </div>
+          <div class="list-item">
+            <div class="li-main">
+              <div class="li-title">da-liuren（x402）</div>
+              <div class="li-sub">按次付费且后端不可用 → 不接入</div>
+            </div>
+            <div class="li-right"><span class="badge phase2">排除</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<div class="notes">
+  <h2>设计说明（含需求落点与关键决策）</h2>
+  <div class="notes-grid">
+
+    <div class="note">
+      <h3>1. 菜单与模块装配（需求 1）</h3>
+      <ul>
+        <li><b>只增不改</b>：新增 <code>modules/daliuren/manifest.ts</code>（sort=27、divinationType=3、aiConfigKey=daliuren）+ <code>registry.ts</code> 数组 +1 行；奇门(25)/风水(30) 及其余模块零改动。</li>
+        <li>首页 <code>MENU_ROUTES</code> 由注册表现算（<code>allModules()</code>），无需再改首页文件；<code>_decouple_check.mjs</code> 按 manifest pages 清单校验跨模块引用红线。</li>
+        <li>后端 <code>miniapp_menu</code> 同步插一条（code=daliuren, sort=27, route 型）；接口模式与本地兜底两处一致，接口抖动时表现一致。</li>
+        <li>菜单 7 → 8，溢出收进「···」逻辑已存在，无需改动。</li>
+      </ul>
+    </div>
+
+    <div class="note">
+      <h3>2. 用户名称 / 分组 / 标签（需求 2）</h3>
+      <ul>
+        <li><span class="data">完全复用档案中心既有体系</span>：<code>archive_profile</code>（divination_type=<b>3</b>，档案页 TYPE_LABEL 早已预留「大六壬」）+ <code>archive_group</code> + <code>archive_tag</code> + <code>archive_profile_tag</code> + remark，<b>不建新表</b>。</li>
+        <li>组件复用 <code>bazi-group-dialog</code> / <code>bazi-tag-dialog</code>（传 divinationType=3，标签与命理/奇门/六爻互不串扰）。</li>
+        <li>起课即建草稿（= 起课历史，无需登录）；点「保存到命例库」回写 output_data 才进档案（需登录、可跨设备）。</li>
+      </ul>
+    </div>
+
+    <div class="note">
+      <h3>3. 排盘引擎与金样本（需求 3）</h3>
+      <ul>
+        <li>引擎在 <code>utils/daliuren/</code>（纯计算零网络，历法用项目已有 <code>lunar-typescript</code>），与 utils/qimen、utils/liuyao 同构；<b>不引第三方运行时依赖</b>。</li>
+        <li>规则以 <code>daliuren-skill</code>（MIT）与 <code>liuren-ts-lib</code>（Apache-2.0）为双重参照；已做 <b>8640 局全量交叉校验</b>：天地盘/四课上下神/12 天将/旬空/驿马 六维 <b>100% 一致</b>，三传 95.56%、课体 94.44%。</li>
+        <li><b>并用真实案例表独立复核</b>：<code>大六壬排盘案例.xls</code> 解析出 <b>142 例</b>（示例 20 + 课例 122）逐一回归 —— 天地盘十二将 <b>97.77%</b>、四课上神 <b>99.72%</b>、四课下神 <b>100%</b>、全字段 80.99%。<span style="color:var(--text-muted)">（报告见 <code>docs/大六壬xls案例回归验证报告.md</code>）</span></li>
+        <li><b>九宗门按原文逐条校准</b>：拿你给的 1.15.1~1.15.9 原文对照现行实现，查出 <b>4 处偏离</b>——① 别责柔日应取三合下一位的<b>支本身</b>（原取了该支上神）② 两备/三备<b>不取遥克</b>（原把遥克排在八专/别责前）③ 遥克·弹射多神并见应<b>用比法</b>（原直接取第一个）④ 缀瑕应取<b>日干上神</b>（原取课序在先）。校准后 <b>xls 88 例三传 88/88 = 100%</b>（原 88.64%）、<b>课体名 59 例 100%</b>，九宗门 12 个分支全覆盖；8640 局里影响面 336 局（3.89%）。<span style="color:var(--text-muted)">（报告见 <code>docs/大六壬九宗门规则验证报告.md</code>）</span></li>
+        <li><b>参考 App 5 例金样本：全字段零差异</b>（2026-10-25）—— 用你给的 5 张排盘截图（乙丑亥将子时、乙丑亥将亥时、辛卯戌将申时、己未戌将子时、庚寅申将申时）逐字段核对 <b>13 项 × 5 例 = 65 项断言全过</b>：三传、三传天将、三传遁干、四课上下神、四课天将、课体、旬首、旬空、天地盘 12 宫、十二月将、本命、行年。<b>其中 3 例正踩在争议定标上</b>（伏吟杜传、八专阴逆三、伏吟自任），无一被推翻。App 设置页显示「涉害=根据深度 / 贵人=甲戊庚牛羊 / 昼夜贵按卯酉」，与我们默认口径一致。<span style="color:var(--text-muted)">（报告见 <code>docs/大六壬参考App金样本验证报告.md</code>，复现 <code>python scripts/_dlr_app5_verify.py</code>）</span></li>
+        <li><b>这轮又钉死 4 条实现细节</b>：① 中宫<b>局数</b> = (占时 − 月将) mod 12 + 1（「辛卯日第十一局」正是此式）② 遁干用<b>旬遁</b>（每旬自甲起，非五子元遁），<b>空亡支一律显示 ○ 不标干</b>（甲子旬 三传标 甲子 / 〇亥 / 〇戌）③ 天将挂载点是<b>天盘支</b>而非地盘宫（写错会三传全对、整盘将序偏 2~3 位）④ 行年男丙寅顺行，<b>年界按农历年（春节）</b>（1975 乙卯男 2026→丁巳、2027→戊午；2027 年 1~2 月仍属丙午年故仍为丁巳）。</li>
+        <li><b>参考 App 再补 28 例：同样全字段零差异</b>（2026-10-25）—— 每例核对 <b>11 项</b>（三传 / 天将 / 遁干 / 四课上下神 / 四课将 / 课体 / 旬首 / 旬空 / 中宫局数 / 行年），<b>308 项断言全过</b>。这批恰好<b>补齐了此前 9 个零样本分支</b>，并一次性证实了三条「原文没写清、我们自行补解」的规则：<br>① <b>伏吟·自信末传成环 → 取中传之冲</b>：丁卯日子将子时，App = <b>卯子午</b>（此前最争议的一例，直接坐实）<br>② <b>伏吟·杜传阴日初传自刑 → 中传取干上神</b>：丁亥/丁酉/己亥 3/3（`亥未丑`/`酉未丑`/`亥未丑`）<br>③ <b>遥克·弹射多神并见必须用比法</b>：丙子→申（阳）、癸未→巳（阴）、壬子→午（阳）3/3<br>另：伏吟·自任杜传中传再自刑取冲 2/2、八专<b>独足格</b> `酉酉酉` 2/2（均在己未日，与穷举结论一致）。<span style="color:var(--text-muted)">（报告见 <code>docs/大六壬校验案例2验证报告.md</code>，复现 <code>python scripts/_dlr_app28_verify.py</code>）</span></li>
+        <li><b>分支覆盖：27/27，零缺口</b>。8640 局全枚举共 27 个叶子分支：xls 覆盖 18 → 加 App 5 例到 20 → 加 App 28 例到 <b>27</b> → 加 App 7 例（涉害判别）保持 <b>27/27</b>（涉害直取 +6、见机 +1，属分支加密）。已无「只靠原文推演、没有任何真实案例」的分支，参考 App 样本累计 <b>40 例</b>。<span style="color:var(--text-muted)">（<code>scripts/_dlr_rule_coverage.py</code> 三批样本源自检）</span></li>
+        <li><b>参考 App 再补 7 例：涉害「含寄宫」正式裁定为「不含」</b>（2026-10-25）—— 这 7 例正是上一轮为裁定口径而专门挑出的判别样本 S1~S7（8640 局中两口径三传不同的 84 局集中在 7 个日柱，每柱一例），每例核对 <b>14 项</b>，<b>98 项断言全过</b>。结果：<b>7/7 全部取「不计寄宫」，四种含寄宫口径 0/7</b>（如 S2 丙子日巳将戌时：App = <b>子未寅</b>，含寄宫会得 寅酉辰，连课体都从见机掉回涉害）。→ 引擎默认 `shehaiJigong=false`，原文「含寄宫 ↔ 缀瑕只在戊辰日」的内部自洽降级为 `strict` 模式保留。<b>至此全部口径分歧闭环，无待裁定项。</b><span style="color:var(--text-muted)">（报告见 <code>docs/大六壬校验案例3验证报告.md</code>，复现 <code>python scripts/_dlr_app7_verify.py</code>）</span></li>
+        <li><b>缀瑕分支的最终定位</b>：原文 1.15.3.4 断言缀瑕「只有戊辰日才会出现」。穷举 8640 局：<b>含寄宫（同宫计1）+ 计本位宫</b>口径下缀瑕正好落在戊辰日 12 局，与原文分毫不差；<b>不计寄宫（App 与 xls 共同口径）下 0 局</b>。判定原则「实测优先于字面」→ 默认走不计寄宫，缀瑕按原文实现保留为兜底分支（`zhuixia=ganshang`），可切 `strict` 复原古籍字面行为。</li>
+        <li><b>两个已校验案例</b>：① 辛亥日辰将亥时（夜占）——天地盘/四课/三传(卯→申→丑 重审)/天将/旬空全部一致，且与《断案疏正》原盘对照一致；② 辛未日卯将午时（昼占，界面 5/6 演示盘）——别责课，两引擎三传有分歧（初传 申 vs 亥），<b>已按参考 App 定标为 亥→未→未</b>。</li>
+        <li>月将按<b>中气</b>换将（霜降后 = 卯太冲，已实测验证）；铁律「第一课下神 = 日干本身，寄宫只定位干上神」写入 SKILL 与引擎注释。</li>
+        <li>口径分歧点<b>共 16 条，二档处理</b>：<b>已定标 15 条</b>（别责刚/柔取传、八专与别责不取遥克、八专取传细则、遥克弹射用比法、涉害深度定义、<b>涉害不含寄宫</b>、见机/察微看所临地盘宫、行年古法、伏吟刑尽取冲、伏吟自信成环取冲、杜传阴日取干上神、杜传中传再自刑取冲、缀瑕取干上神）／<b>存疑 1 条</b>（昴星阴日取传，该例源表笔误无法裁决，仍需 1 例）。</li>
+      </ul>
+    </div>
+
+    <div class="note">
+      <h3>4. AI 断课与 skill 选型（需求 4）</h3>
+      <ul>
+        <li><b>候选 7 个全部实测</b>（本地跑脚本 / 远程 MCP 实调），结论见界面 12 与开发文档 7.2：接入 <b>daliuren / daliuren-ts / daliuren-mingpan</b> 三个 + 纯 agent 兜底组。</li>
+        <li><code>config.json</code> 新增 <code>daliuren</code> 段，<code>configs[]</code> 多组（agentName 必填 + skillName 可空）；第一组无效（skill 不存在/调用失败/超时/返回异常）自动降级下一组，末组无 skill 则纯 agent 解读——与 liuyao/bazi 段同范式。</li>
+        <li>断课规范（skill 侧）：五问十步（缘起→过程→结果→应期→方位）；断语只描述势与条件、不断绝；凶断必附解法与可验证点；附免责声明。</li>
+      </ul>
+    </div>
+
+    <div class="note">
+      <h3>5. 后端边界（需求 5）</h3>
+      <ul>
+        <li><b>agent-platform</b>：AI 断课全部能力（agent 编排、skill 调用、模型请求、SSE 流式）——与命理/六爻/奇门 AI 同址，复用既有对话接口与降级框架。</li>
+        <li><b>miniapp 服务（agent-cloud-mini）</b>：档案/菜单/分组/标签/笔记——复用 <code>miniapp/archive/**</code>，<b>无新增接口</b>，仅两条 SQL 种子（菜单 + 占事类型）。</li>
+        <li>排盘引擎在小程序前端；课体 JSON 随首条消息上传，AI 只做解读。</li>
+      </ul>
+    </div>
+
+    <div class="note">
+      <h3>6. 排盘页布局：为什么改成「综合盘面」（界面 5 修订）</h3>
+      <ul>
+        <li><b>问题</b>：初版把三传/四课拆到界面 6，首屏只剩天地盘 12 宫，用户要下滑才能看到三传——<b>断课主线不在首屏，不直观</b>。</li>
+        <li><b>改法</b>：按参考 App 的断课顺序重排为单屏六段：四柱+时间基准 → 三传（三行紧凑段）→ 四课（四列，右起一○二○三○四）→ 天地盘 → 本命/行年 → 底部操作。390×800 实测可一屏读完，无需滑动即可通读全盘。</li>
+        <li><b>天地盘改 4×4 环布</b>：用古籍式盘环布（寅起左上顺时针：寅卯辰巳 / 丑·午 / 子·未 / 亥戌酉申），中宫 2×2 放「日柱 · 第 N 局 · 课体」——中宫不再是空白，盘面自身即带结论。</li>
+        <li><b>密度取舍</b>：每格保留「天将 + 遁干 + 天盘支（大）+ 地盘支（小）」四层；旬空以 <code>○</code> 前缀标在天盘支前（与参考 App 一致，比整格置淡更易认）；三传宫加品牌色描边 + 初传/中末传角标。</li>
+        <li><b>界面 6 保留</b>为「详解页」：三传逐传卡片（六亲/遁干/取传理由）+ 四课表（天将/上神/关系/下神/六亲）+ 逐课象意。<b>首屏看盘、下滑看解</b>，两层信息不重复。</li>
+      </ul>
+    </div>
+
+    <div class="note">
+      <h3>7. 与参考 App 的取舍</h3>
+      <ul>
+        <li><b>吸收</b>：起课要素（正时/活时/自定义、课主生年、月将、涉害取法、贵人口径三选、昼夜贵）、盘面结构（天地盘/四课/三传/天将/神煞/课体）、辅助工具四件套（用神/地支/长生/寄宫）、神煞 19 类查询。</li>
+        <li><b>不从</b>：其「金口诀」tab 不在本期范围；其仿古纯文本版式仅保留为「长图分享 / 文本模式」P2 形态。</li>
+        <li><b>已对齐（2026-10-25 按参考 App 复核）</b>：别责初传取「支三合前位之支本身」（未→亥），与参考 App、liuren-ts-lib 一致；行年用古法「男一岁起丙寅顺行 / 女起壬申逆行」，1980 庚申男 → 壬子，与参考 App 一致。</li>
+        <li><b>新增</b>（对齐命理/六爻/奇门范式）：占事类型两级联动、归档分组标签、真太阳时（先地点后开关）、AI 断课降级链、档案中心回看。</li>
+      </ul>
+    </div>
+
+    <div class="note">
+      <h3>8. 优先级与验收</h3>
+      <ul>
+        <li><span class="p0">P0</span> 起课 / 排盘 / 四课三传 / AI 断课 / 起课历史 / 菜单与档案接入 · <span class="p1">P1</span> 辅助工具 / 活时课 / 自定义专家模式 · <span class="p2">P2</span> 课体辞典 / 长图分享 / 多课对比。</li>
+        <li>验收按《大六壬开发文档.md》第 8 节逐条机器验证：菜单 8 项顺序、引擎金样本回归（两已校验案例逐字段）、config.json 降级链实测、verify.ps1 全过、命理/六爻无回归。</li>
+        <li><b>本稿待你确认后才开始写代码</b>；确认方式：直接回复「开始」，或指出要改的点逐条修订。</li>
+      </ul>
+    </div>
+
+  </div>
+</div>
+
+</body>
+</html>
