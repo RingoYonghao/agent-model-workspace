@@ -334,7 +334,11 @@ function Start-Backend($svc) {
     if ($svc.Args) { $argList += ($svc.Args -split '\s+') }
     # Command-line values outrank Nacos-managed config. Keep management surface
     # restricted even when a stale shared config still says include: '*'.
-    $argList += '--management.endpoints.web.exposure.include=health,info'
+    # A service that needs an extra read-only endpoint (trade -> prometheus, design.md 11.4)
+    # declares it in services.conf args; do not override it here.
+    if ($svc.Args -notmatch 'management\.endpoints\.web\.exposure') {
+        $argList += '--management.endpoints.web.exposure.include=health,info'
+    }
 
     if ($DryRun) {
         Write-Host ('    [dry-run] ' + $runtimeExe + ' ' + ($argList -join ' '))

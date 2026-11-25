@@ -75,6 +75,7 @@
 | `30-domains` | 术数业务领域 | 五门输入、口径、输出和领域验收 | Cookie、后台配置和测试环境 |
 | `40-contracts` | 接口与数据契约 | API、表结构、字段、错误码、幂等 | 产品动机和界面交互 |
 | `50-ui` | 前端界面设计规范 | 令牌分层、排版、对比度、状态、无障碍、禁止项 | 具体页面功能与路由 |
+| `60-billing` | 商业化（套餐/积分/订单/支付/订阅/权益） | 本期新增的商业化域：**需求与验收**（`requirements.md`）+ 技术设计（数据模型、接口契约、订阅状态机、客户端页面、运营后台） | 页面实现细节（在 20-surfaces） |
 | `90-governance` | 设计治理 | 歧义、待确认、废弃和权威规则 | 当前功能正文副本 |
 
 每个子目录都有独立 `README.md`，说明文件职责、边界和维护方式。
@@ -101,6 +102,12 @@
 | [40-contracts/data-and-api.md](40-contracts/data-and-api.md) | 核心表、API 和通用契约 |
 | [40-contracts/database-relationships.md](40-contracts/database-relationships.md) | 两个数据库的完整业务表关系、关联字段和跨库数据地图 |
 | [50-ui/ui-design-spec.md](50-ui/ui-design-spec.md) | 令牌分层、排版、对比度、状态设计、无障碍与禁止项 |
+| [60-billing/requirements.md](60-billing/requirements.md) | 商业化需求与验收：94 条 `AC-*`、63 条 `REQ-*`、状态机、渠道约束、待确认事项 |
+| [60-billing/design.md](60-billing/design.md) | 商业化域技术设计：商品与定价、积分与额度、订单、支付、订阅、权益、运营后台 |
+| [60-billing/decisions.md](60-billing/decisions.md) | 商业化域产品确认记录：6 条歧义的结论、升级口径、拒付处置、配置项与签字位 |
+| [60-billing/requirement-revisions.md](60-billing/requirement-revisions.md) | 商业化需求文档修订记录：逐条原文与改后条文、待补的空档、明确不改的部分 |
+| [60-billing/tasks.md](60-billing/tasks.md) | 商业化域任务拆解：S1～S9 九个纵向切片 + X/N 两段横切，共 119 个任务、需求覆盖对照、关键路径与 A6 阻塞点 |
+| [60-billing/slo.md](60-billing/slo.md) | 商业化域 4 项 SLO 的采集口径：分子/分母取自哪个埋点、统计窗口与排除项（本期只定义，不建告警） |
 | [90-governance/ambiguities.md](90-governance/ambiguities.md) | 冲突和待确认事项 |
 | [90-governance/documentation-maintenance.md](90-governance/documentation-maintenance.md) | 文档责任、状态、更新触发和自动检查 |
 
@@ -128,10 +135,38 @@
 | `ARC-` | 档案与导出 |
 | `DATA-` | 数据和 API |
 | `UI-` | 界面约束（令牌、排版、状态、无障碍、布局判定） |
+| `BILL-` | 商业化：套餐、定价、积分、订单、支付、订阅、权益与对账 |
 
 编号一旦被测试引用，不随文案排序改变。
 
 `UI-` 前缀由 [50-ui/ui-design-spec.md](50-ui/ui-design-spec.md) 独占使用，编号段划分见该文第 1 节。其他文档引用 UI 编号时只引用、不新开。
+
+### 6.1 需求域的目录形态
+
+**需求文档与实现它的设计文档同目录。** 这条在 17 个前缀上都成立：`PRD-` 在 `00-product/`，`BAZI-` 在 `30-domains/`，`UI-` 在 `50-ui/`——需求条目与实现方案从不分居两个顶层目录。目录不等于域：`30-domains/` 一个目录里放了五个域（`BAZI-` / `ZIWEI-` / `LY-` / `QM-` / `DLR-`），因为它们共享同一套请求与档案规则。
+
+**默认形态：验收标准是设计文档的一节**（`## N. 验收标准` 或 `## N. 验收矩阵`）。17 个前缀里 14 个是这个形态，两份体量最小的（`BAZI-` 247 行 8 条、`ARC-` 439 行 13 行矩阵）也在内；`DATA-` 与 `UI-` 没有验收节——它们是契约与约束文档，被别的域的验收引用，不自己定义行为。
+
+**例外形态：拆成两份同目录文件**，仅当验收条目多到正文放不下、且需要独立的产品确认记录时：
+
+| 文件 | 放什么 | 不放什么 |
+|---|---|---|
+| `requirements.md` | 业务行为、验收标准、状态机、渠道与合规约束、待确认事项 | 任何技术实现方案 |
+| `design.md` | 怎么实现：数据模型、接口契约、流程、非功能、回滚、测试 | 重复「应该怎样」 |
+
+现有唯一实例是 [60-billing](60-billing/README.md)（需求 2146 行 + 设计 4153 行，94 条验收，另有 [tasks.md](60-billing/tasks.md) 673 行任务拆解）。**可照做的拆分判据：验收条目 ≥ 40 条，或需求正文 ≥ 1000 行。** 低于这个量级就写成一节——拆早了会把一条业务规则切成两处，违反[文档维护规则](90-governance/documentation-maintenance.md)第 2 节「同一业务规则只在一个文档完整描述」。
+
+**新开一个需求域时，追踪矩阵里对应加一段。** 段内按验收组收录，不按单条 `AC-*` 铺开（铺开会让矩阵变成编号镜像，与它自己的「只收录有独立回归价值的需求」冲突）。实例见 [`requirement-test-map.md`](../testing/99-traceability/requirement-test-map.md) 第 2.1 节。
+
+**必须落在 `docs/design` 或 `docs/testing` 下。** `scripts/quality/docs-check.mjs` 的扫描根只有这两个目录（第 25~28 行）。放在外面的需求文档拿不到元数据、README 索引、相对链接存在性、编号唯一这四项校验——`docs/requirement/01/` 迁走就是因为这个。
+
+**`AC-` / `REQ-` 是域内编号**，不跨域复用；其他域引用时只引编号，不复制条文。引用方向保持单向：`design.md` 引 `AC-*`，`requirements.md` 不引 `BILL-*`（实测 313 : 0）。
+
+**这两个前缀还没进门禁。** `AC-` / `REQ-` 不在 `docs-check.mjs` 的前缀表里（第 105、120、220 行三处硬编码），所以「域内编号唯一」目前靠约定而非机器保证：第二个域写 `AC-A1` 不会报错。开写第二个 `requirements.md` 之前需要先做三件事，缺一项就会出现「加了前缀但数字没动」的假象：
+
+1. `collectRequirementHeadings`（第 105 行）加代码围栏跳过——`60-billing/requirement-revisions.md` 有 6 个 `#### AC-*` 标题在围栏内，直接加前缀会立刻产生 3 条假重复；
+2. 把 `AC` / `REQ` 加进第 105、120、220 行三处；
+3. 扩 `expandRequirementRanges`（第 263 行）的区间写法——它现在只认 `<前缀>-<数字>`，矩阵里的 `AC-A1–A11` 展开结果是 0（实测），所以每一条 `AC-*` 都会继续显示为未覆盖。要么改成正则支持字母尾，要么矩阵里逐条列出 94 行。
 
 ## 7. 每份功能设计的必填内容
 

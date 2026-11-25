@@ -102,7 +102,7 @@ function normalizedLinkTarget(target) {
 
 function collectRequirementHeadings(files) {
   const headings = new Map()
-  const pattern = /^#{2,6}\s+((?:PRD|AUTH|WEB|MP|ADM|AGT|DIV|BAZI|ZIWEI|LY|QM|DLR|AI|ARC|DATA|UI)-[A-Za-z0-9-]+)\b/gm
+  const pattern = /^#{2,6}\s+((?:PRD|AUTH|WEB|MP|ADM|AGT|DIV|BAZI|ZIWEI|LY|QM|DLR|AI|ARC|DATA|UI|BILL)-[A-Za-z0-9-]+)\b/gm
   for (const file of files) {
     const text = readMarkdown(file)
     for (const match of text.matchAll(pattern)) {
@@ -117,7 +117,7 @@ function collectRequirementHeadings(files) {
 
 function collectRequirementReferences(text) {
   return new Set(
-    [...text.matchAll(/\b(?:PRD|AUTH|WEB|MP|ADM|AGT|DIV|BAZI|ZIWEI|LY|QM|DLR|AI|ARC|DATA|UI)-[A-Za-z0-9-]+\b/g)]
+    [...text.matchAll(/\b(?:PRD|AUTH|WEB|MP|ADM|AGT|DIV|BAZI|ZIWEI|LY|QM|DLR|AI|ARC|DATA|UI|BILL)-[A-Za-z0-9-]+\b/g)]
       .map((match) => match[0]),
   )
 }
@@ -217,7 +217,7 @@ for (const [id, locations] of requirementHeadings) {
  * 正则匹配不到，自然也不报错。现在两个字段都过一遍，且对**疑似编号但未匹配**
  * 的 token 单独提示，避免「换了个前缀就绕过检查」。</p>
  */
-const KNOWN_PREFIXES = 'PRD|AUTH|WEB|MP|ADM|AGT|DIV|BAZI|ZIWEI|LY|QM|DLR|AI|ARC|DATA|UI'
+const KNOWN_PREFIXES = 'PRD|AUTH|WEB|MP|ADM|AGT|DIV|BAZI|ZIWEI|LY|QM|DLR|AI|ARC|DATA|UI|BILL'
 for (const file of allFiles) {
   const rel = displayPath(file)
   const text = readMarkdown(file)
