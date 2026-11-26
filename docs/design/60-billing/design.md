@@ -2347,7 +2347,7 @@ public interface BillingChannelClient {
 | 响应 `data` | `{list:[{id, currency, bizType, bizTypeLabel, title, price, balance, orderNo, createTime}], total}` |
 | `bizType` / `bizTypeLabel` | `3` 余额抵扣 / `4` 退款回补 / `5` 升级折算（`1` 充值、`2` 充值退款、`6` 转账在本期不会出现，出现则 `bizTypeLabel` 给数字，不猜文案） |
 | `price` | 最小单位字符串，**带符号**：正入账、负出账（`"-990"`）。前端据此决定要不要显示 `-`，不由 `bizType` 推断——退款回补是正数，但同一 `bizType` 将来也可能有负数调整 |
-| `orderNo` | **来源订单号，可为 `null`**。`null` 只有一种成因：订单已被物理删除（`deleted=1` 仍可解，物理删除不能）。前端对 `null` 不渲染链接，流水行照常显示——把「订单没了」渲染成「没有来源」会让人以为这条流水是凭空产生的 |
+| `orderNo` | **来源订单号，可为 `null`**。`null` 只有一种成因：来源行已被删除——订单（`PAYMENT` / `UPDATE_BALANCE` 行）或退款记录（`PAYMENT_REFUND` 行）。**逻辑删除也算**：`TradeOrderDO` / `TradeRefundDO` 走 `@TableLogic`，`selectByIds` 查不到 `deleted=1` 的行，与物理删除同效。前端对 `null` 不渲染链接，流水行照常显示——把「订单没了」渲染成「没有来源」会让人以为这条流水是凭空产生的 |
 | 实现 | pay 侧只读 RPC `PayWalletApi.getWalletTransactionPage(userId, userType, page)` → 按 `BillingCurrencyWalletType` 把币种翻成 `userType` → `trade` 侧把 `biz_id` 解成订单号：`PAYMENT` / `UPDATE_BALANCE` 的 `biz_id` 是 `trade_order.id`，`PAYMENT_REFUND` 的是 `trade_refund.id`（先查退款行拿到 `order_id`），两类 ID 批量 `selectByIds` 一次取全 |
 | 约束 | 只读，**不建钱包行**（钱包行不存在返回空页，不是 404）；`currency` 不在 `BillingCurrencyWalletType` 内返回 `1_060_001_004`（与下单时「该币种没有账户」同一个码）；只返回当前会员自己的流水 |
 | 错误码 | `1_060_001_004` 该币种不支持余额 |
@@ -3271,6 +3271,8 @@ POST /order { skuCode, currency, useWallet: true }
 2. 扣减要能区分「没有账户」与「余额不足」，而 `PayWalletApi` 原来只有 `getOrCreateWallet`（会建行）。新增的读方法走 `selectByUserIdAndType`，扣减入口先读后判，不建行。
 
 **真机验证（2026-11-26，gateway + pay + trade 重启后）**：`GET /balance` 返回 USD 钱包与服务端算的 `balanceLabel`；部分抵扣单 `walletAmount=500` / `payableAmount=490` 且当刻未扣；纯余额单当刻 `status=PAID`、`pay_order_id` 为空、订阅行已建、`pay_wallet.balance` 2000→1010、`pay_wallet_transaction` 恰好一行（`biz_id = trade_order.id`、`price=-990`）；同幂等键重放不重复建单也不重复扣；积分包 → `1_060_001_005`；只有 USD 账户时下 EUR 单 `walletAmount=0`；CNY → 既有 `1_060_000_002`；不传 `useWallet` → `walletAmount=0` / `payableAmount=990`；纯余额单退款后钱包 1010→2000、`biz_type=4` 行以 `refundId` 为键、订单 `status=40`、`trade_refund.status=2`、`channelRefundId: null`；JPY 账户 `balanceLabel="1500"`、`wallets` 顺序 USD→JPY。**未验证**：真实 Stripe 渠道退款与钱包拆分同时发生（本机无 `STRIPE_SECRET_KEY`，`RefundServiceTest` 用 `@MockitoBean` 给渠道）；同一账户的并发余额竞争（单实例，靠 pay 侧 Redisson 锁，未压测）；小程序端没有确认页，本期 AC-K15 的用户入口只在 PC。
+
+**余额明细的真机验证（2026-11-26，同一次重启后）**：种一张 `status=40` 的订单、一条退款、一个 USD 钱包与三条流水（`biz_type` 5 / 3 / 4），`GET /app-api/trade/wallet/record/page?currency=USD` 返回 3 行且三种 `biz_id` 全部解对——退款那一行以 `trade_refund.id` 为键也解出同一个订单号。边界：无钱包行的币种返回空页且**不建行**、CNY 报 `1_060_001_004`、无 token 报 401、`pageSize` 超 200 被参数校验挡下。**这一轮抓到本节一处写错的口径**：原先写「`deleted=1` 仍可解，只有物理删除解不出」——实测不对，`TradeOrderDO` / `TradeRefundDO` 走 `@TableLogic`，`selectByIds` 本来就过滤逻辑删除的行。9.2.7 的 `orderNo` 一行已按实测改正。
 
 ### 10.6 退款与拒付回滚
 
