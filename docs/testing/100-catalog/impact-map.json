@@ -70,6 +70,30 @@
       "features": ["ai.skill"]
     },
     {
+      "pathPrefixes": ["agent-hlw-web/apps/pc/src/modules/plans"],
+      "features": ["billing.plans"]
+    },
+    {
+      "pathPrefixes": ["agent-hlw-web/apps/pc/src/modules/checkout"],
+      "features": ["billing.checkout"]
+    },
+    {
+      "pathPrefixes": ["agent-hlw-web/apps/pc/src/modules/membership"],
+      "features": ["billing.membership"]
+    },
+    {
+      "pathPrefixes": ["agent-hlw-web/apps/pc/src/modules/orders"],
+      "features": ["billing.orders"]
+    },
+    {
+      "pathPrefixes": ["agent-hlw-web/apps/pc/src/modules/points"],
+      "features": ["billing.points"]
+    },
+    {
+      "pathPrefixes": ["agent-hlw-web/apps/pc/src/billing"],
+      "features": ["billing.plans", "billing.checkout"]
+    },
+    {
       "pathPrefixes": [
         "agent-hlw-web/apps/pc/src/auth",
         "agent-hlw-web/apps/pc/src/session.ts",

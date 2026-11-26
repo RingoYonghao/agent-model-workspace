@@ -178,6 +178,17 @@
         "web.quality"
       ],
       "reason": "前端界面设计规范：令牌、排版、对比度、状态与无障碍约束，四个前端共用"
+    },
+    {
+      "requirementPattern": "BILL-*",
+      "features": [
+        "billing.plans",
+        "billing.checkout",
+        "billing.membership",
+        "billing.orders",
+        "billing.points"
+      ],
+      "reason": "计费域需求：套餐、下单与支付、会员中心与订阅、订单与申诉、积分余额"
     }
   ]
 }

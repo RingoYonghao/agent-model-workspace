@@ -1,6 +1,77 @@
 {
   "version": 1,
   "features": {
+    "billing.plans": {
+      "description": "套餐页：五档卡片、五维对比表、币种切换与不可购买原因",
+      "criticality": "P1",
+      "routes": ["/plans"],
+      "apis": ["/app-api/trade/plan/list"],
+      "tables": ["trade_sku", "trade_price"],
+      "playwrightTags": ["@feature:billing.plans"],
+      "fastTests": ["agent-hlw-web/apps/pc/src/modules/plans/ui/labels.spec.ts"],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/modules/plans/ui/labels.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/plans-page.spec.ts"
+      ]
+    },
+    "billing.checkout": {
+      "description": "确认页与支付回跳：三项独立确认、含税价格摘要、回跳轮询到已支付",
+      "criticality": "P0",
+      "routes": ["/checkout/:orderNo?", "/checkout/result"],
+      "apis": ["/app-api/trade/plan/{code}", "/app-api/trade/order", "/app-api/trade/order/{no}/pay"],
+      "tables": ["trade_order"],
+      "playwrightTags": ["@feature:billing.checkout"],
+      "fastTests": [
+        "agent-hlw-web/apps/pc/src/modules/checkout/ui/consent.spec.ts",
+        "agent-hlw-web/apps/pc/src/modules/checkout/ui/purchase-return.spec.ts"
+      ],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/modules/checkout/ui/consent.spec.ts",
+        "agent-hlw-web/apps/pc/src/modules/checkout/ui/purchase-return.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/checkout-consent.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/checkout-result.spec.ts"
+      ]
+    },
+    "billing.membership": {
+      "description": "会员中心与订阅管理：一屏四要素、自动续费开关、升降级确认",
+      "criticality": "P1",
+      "routes": ["/membership", "/membership/subscription"],
+      "apis": ["/app-api/trade/overview", "/app-api/trade/subscription/current"],
+      "tables": ["trade_subscription"],
+      "playwrightTags": ["@feature:billing.membership"],
+      "fastTests": ["agent-hlw-web/apps/pc/src/modules/membership/ui/labels.spec.ts"],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/modules/membership/ui/labels.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/membership-page.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/membership-login-resume.spec.ts"
+      ]
+    },
+    "billing.orders": {
+      "description": "订单列表与详情：状态筛选、时间范围、申诉入口",
+      "criticality": "P1",
+      "routes": ["/orders", "/orders/:orderNo"],
+      "apis": ["/app-api/trade/order/page", "/app-api/trade/order/{no}"],
+      "tables": ["trade_order", "trade_appeal"],
+      "playwrightTags": ["@feature:billing.orders"],
+      "fastTests": ["agent-hlw-web/apps/pc/src/modules/orders/ui/labels.spec.ts"],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/modules/orders/ui/labels.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/orders-page.spec.ts"
+      ]
+    },
+    "billing.points": {
+      "description": "积分页：余额三数、两类有效期标注、免费档周期额度显示",
+      "criticality": "P1",
+      "routes": ["/points"],
+      "apis": ["/app-api/trade/balance"],
+      "tables": ["member_point_record"],
+      "playwrightTags": ["@feature:billing.points"],
+      "fastTests": ["agent-hlw-web/apps/pc/src/modules/points/ui/labels.spec.ts"],
+      "tests": [
+        "agent-hlw-web/apps/pc/src/modules/points/ui/labels.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/points-page.spec.ts"
+      ]
+    },
     "auth.email-code": {
       "description": "会员邮箱验证码登录和错误处理",
       "criticality": "P0",
