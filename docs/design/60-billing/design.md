@@ -409,7 +409,7 @@ AC-C5 末条要求「中断时的扣减规则在权益说明中写明」。本�
 |---|---|---|---|
 | AC-H1 异常可自助申诉 | 已覆盖 | S+C+O | `trade_appeal` 表（类型/订单/描述/状态/受理时间/结论时间）；4 小时回执与 48 小时结论由 `@Scheduled` 提醒运营，不是自动承诺 |
 | AC-H2 数字商品退款政策购买前明示 | 已覆盖 | C+S | 支付页勾选组件，未勾选时提交按钮禁用；勾选含**两项法定同意**（立即履行 + 确认失去撤回权），勾选记录连同政策版本、订单号落 `trade_order` 相邻的留存字段，事后可举证；文案来自配置 |
-| AC-H3 未开通订单原路退回 | 已覆盖 | S | 识别条件：订单 `PAID` 且 `trade_entitlement_log` 无发放记录超过 N 分钟 → 自动 `refund(source=AUTO_UNGRANTED)` |
+| AC-H3 未开通订单原路退回 | 已覆盖 | S | 识别条件：订单 `PAID` 且 `trade_entitlement_log` 无发放记录超过 N 分钟 → 自动 `refund(source=AUTO_UNGRANTED)`。**落点**：`EntitlementCompensateJob` 步骤 ②，N = `RETRY_WINDOW` 24h（与 ① 的补发重试共用一条线，重试优先） |
 | AC-H4 退款后权益回滚规则 | 已覆盖 | S | 按 `member_point_grant` 的批次 `remaining` 结算（10.6.1）；回滚置 `status=5` 并写冲正流水，不删档案。**「按已消费部分结算」是部分退款口径，不等于拒绝退款** |
 | AC-H5 争议订单冻结权益变更 | 已覆盖 | S | 订单进争议时把关联批次置 `FROZEN`；冻结期间 `consume()` 跳过冻结批次，`grant()` 拒绝新增 |
 
@@ -953,7 +953,7 @@ sequenceDiagram
 | `OrderExpireJob` | 每小时 | 扫 `status=UNPAID AND expire_time < now()` 关单（读时惰性关单是第一道） | 垃圾单堆积，无资金影响 |
 | `SubscriptionRenewalRemindJob` | 每日 09:00 + 每小时 | 每日扫 7 天内到期；每小时扫「申诉超 4 小时未回执 / 超 48 小时未出结论」提醒运营（AC-H1 的时限）；待通知项由 `member_notice` 写入点消费 + 邮件 | 少一次提醒 |
 | `ReconcileJob` | 每日 02:30 | 拉渠道流水对账（AC-I2） | 当日差异次日补跑 |
-| `EntitlementCompensateJob` | 每 5 分钟 | 扫「已支付未发放」「`PENDING` 超 10 分钟」「`current_period_end` 已过但仍 `ACTIVE`」（10.4 的 Webhook 未到达兜底，主动回查渠道）三类（R4） | 权益延迟到账 |
+| `EntitlementCompensateJob` | 每 5 分钟 | 扫五类：① 「已支付未发放」→ 重跑发放；② 「已支付满 24h 仍未发放」→ 自动全额退款（AC-H3）；③ 「`PENDING` 超 10 分钟」→ 释放预扣；④ 「`current_period_end` 已过但仍 `ACTIVE`」（10.4 的 Webhook 未到达兜底，主动回查渠道）→ 置过期；⑤ 「`ACTIVE` 但本周期无发放日志」→ 补发本期额度（R4） | 权益延迟到账 |
 | `RiskActionExpireJob` | 每小时 | 扫 `trade_risk_action` 到期置 `status=2` | 处置不会自动解除（判定侧已按 `expire_at` 过滤，所以不会误限制） |
 | `GateTraceArchiveJob` | 每周日 03:00 | 把超保留期的 `trade_gate_trace` 搬到归档表（BILL-030）；顺带清 `trade_channel_event.payload` 超 90 天的内容（8.1.12，只清列不删行） | 主表膨胀 |
 | `DisputeFreezeExpireJob` | 每日 | 扫「`status=2` 且 `trade_refund.dispute_at` 超 120 天」的冻结批次，转人工核查（10.9 末，**不自动解冻**） | 冻结批次长期占着 `frozenPoints`，会员看到不可用余额却无处置 |
@@ -2838,6 +2838,8 @@ sequenceDiagram
 
 **权益说明里怎么写**：`GET /app-api/trade/entitlement/spec` 返回的 `interruptPolicy` 字段由服务端按当前配置生成，前端直接渲染，不写死文案。这样配置一改，页面文案跟着变，不会出现「页面写不扣、实际在扣」。
 
+**落点（2026-11-26 已实现）**：`BillingLedgerService.commitInterrupted(reserveId)` 就是上表的三个分支；`ratio <= 0` 按关闭处理（写成 0 不该变成「扣满」）。入口链 `TradeEntitlementApi.commitInterrupted` → `TradeEntitlementApiImpl` → 账本；miniapp 侧由 `AppInsightController.settle()` 在「出过字但没跑完」时调用，判据是 `InsightPlatformClient.copy` 返回的 `CopyOutcome(completed, produced)`：完整产出走 `commit`、出过字未完成走 `commitInterrupted`、一个字节都没出走 `release`。**签名与本节写的 `commitInterrupted(reserveId, producedLength)` 差一个参数**：本期按百分比计价，`producedLength` 没有消费方，等做「按产出比例」时再加。三种分支的流水仍按本节：全额退 → 一条 `POINT_RELEASE`；全额扣 → 不写新流水（预扣时已落负数行）；部分扣 → 一条 `POINT_RELEASE` 写差额。
+
 #### 10.2.1 积分与套餐的完整使用路径（一张表说清「怎么用」）
 
 AC-C3 只定了顺序（先周期额度、后购买积分），没有把「一次动作从判定到扣减走完哪几步」串起来。这一节是那条链路的全貌，**实现时按这个顺序写，测试按这个顺序验**。
@@ -3960,7 +3962,7 @@ sequenceDiagram
 | **申诉三结论都能落地** | `#38` 分别以 1/2/3 结一个申诉：1 → 订单与批次全不变、`member_notice(type=7)` 一行；2 → `trade_refund` 一行且 `appeal.conclusion=2`；3 → `member_point_grant` 一行且 `appeal.grant_id` 非空 |
 | **申诉不冻结** | 提交申诉后该会员的 `availablePoints` 与 `BillingGateService.check()` **都不变**（C2） |
 | **已消费部分可算** | 订单发 300 点、用掉 200（`remaining=100`）→ 部分退款额 == `floor(990*100/300)`；全部用掉 → 退款额 0（10.6.1） |
-| 中断默认不扣 | 预扣 10 点 → 中断 → `member_point_record` 有 `PENDING` 与 `RESERVE_RELEASE` 两条，`grant.remaining` 复原；`member_quota_daily.used` **不变**（AC-C5） |
+| 中断默认不扣 | 预扣 10 点 → 中断 → `member_point_record` 有 `PENDING` 与 `RESERVE_RELEASE` 两条，`grant.remaining` 复原；`member_quota_daily.used` **不变**（AC-C5）。**实现口径**：`member_point_record` 没有 status 列（8.1.8 明确不改表），两条流水落成 `POINT_CONSUME`（预扣时负数）与 `POINT_RELEASE`（退回时正数），`PENDING` 就是 Redis 里那条占位 |
 | **3DS 三种中间态** | `pay_state=1` 时 `trade_order.status` 仍为 0（待支付）、`member_point_grant` 无新增、`GET /order/{no}` 的 `canPay=true`；`pay_state=4` 与 `pay_state=5` 返回**不同** `payFailCode` 与不同文案；认证完成后 `pay_state=3` 且 `status=10`，`member_point_grant` 恰好一行 |
 | **`pay_state` 有写入口** | 逐个值断言可被写入：构造 `payment_intent.requires_action` / `.processing` / `.payment_failed` 三种事件，断言 `pay_state` 依次为 1 / 2 / 4，且**三次的 `trade_order.status` 都是 0**；用户关闭收银台时回查得到 `authentication_failure` → `pay_state=5`。**这一行存在的理由是 `pay_state` 曾是一列「有取值、无写入口」的字段**（6.2.3 / 10.3.1 补 `notifyPayProgress` 之前） |
 | **事件订阅清单齐全** | 10.3.1 的事件清单里每一条都有一条用例：至少覆盖 `payment_intent.requires_action`、`.processing`、`.succeeded`、`.payment_failed`、`checkout.session.completed`、`invoice.paid`、`invoice.payment_failed`、`charge.refunded`、`charge.dispute.created`、`charge.dispute.closed` 十条。清单外的事件返回 200 且不落业务数据（9.4.2） |
