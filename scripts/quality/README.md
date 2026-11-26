@@ -15,6 +15,8 @@
 | `test-change.ps1` | 根据当前变更自动选择功能测试，并默认要求受影响功能存在测试变更 |
 | `inventory.mjs` | 生成并检查路由、前端/后端 API 和菜单模块清单 |
 | `test-framework-check.ps1` | 自检测试目录、功能选择、人工门禁、覆盖报告和失败后继续执行 |
+| `load-test.ps1` | 计费域压测（PowerShell + Runspace）。**只适合 1~5 并发**：每 worker 一个 runspace、每请求 `ConvertFrom-Json`，10 并发即饱和，测到的是 PowerShell 不是服务端 |
+| `load-test-lean.py` | 同上的精简客户端（`http.client`，长连接复用、不解析 body）。**10 并发以上必须用这个**，否则 P99 里混进客户端排队 |
 
 执行：
 
