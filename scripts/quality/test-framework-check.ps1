@@ -186,6 +186,22 @@ $changeImpactWithTest = Invoke-FrameworkCommand 'change-impact-with-test-change'
 }
 Assert-Contains 'change-impact-with-test-change' $changeImpactWithTest.Output '0 gaps'
 
+# 目录自身不能被当成「属于全部功能」。
+#
+# test-catalog.json 里定义了每个功能的 API、表名、路由和 `@feature:` 标签，内容匹配
+# 拿它跟自己比对，会把 23 个功能一次全算受影响，然后逐个报「缺本轮测试改动」——
+# 任何一次目录登记都让 test:changed 变红，且红的原因指向无关功能。曾因此把一次
+# 计费登记卡了整轮。断言两条：0 features（不再扩散）、0 gaps（不误报）。
+$catalogSelfDir = Join-Path $evidenceDir 'change-impact-catalog-self'
+$catalogSelf = Invoke-FrameworkCommand 'change-impact-catalog-self' {
+    & node scripts\quality\change-impact.mjs `
+        --changed agent-model-workspace/docs/testing/100-catalog/test-catalog.json `
+        --output-root $catalogSelfDir `
+        --check `
+        --require-test-change
+}
+Assert-Contains 'change-impact-catalog-self' $catalogSelf.Output '0 gaps'
+
 $featurePlan = Invoke-FrameworkCommand 'feature-selection' {
     & pwsh -NoProfile -File scripts\quality\test-feature.ps1 `
         -Feature auth.email-code,archive `

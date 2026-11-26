@@ -318,6 +318,20 @@ function isTestFile(path) {
   return config.testFilePatterns.some((pattern) => normalized.includes(pattern))
 }
 
+/**
+ * 目录自身（test-catalog / impact-map / requirement-map / config）。
+ *
+ * <p>为什么必须单独判一次：内容匹配会把文件里出现的 API、表名、路由、`@feature:` 标签
+ * 全当成「这个文件属于那些功能」。而 test-catalog.json 就是这些字符串的**定义处**，
+ * 拿它跟自己比对，等于把全部 23 个功能一次性算作受影响，接着每个功能都缺本轮测试改动
+ * ——任何一次目录登记都会让 `pnpm test:changed` 变红，红的原因还指向无关功能。</p>
+ */
+function isCatalogFile(path) {
+  const normalized = normalizePath(path)
+  return normalized.startsWith('docs/testing/100-catalog/') ||
+    normalized.startsWith('agent-model-workspace/docs/testing/100-catalog/')
+}
+
 function isInfrastructure(path) {
   const normalized = normalizePath(path)
   return config.infrastructurePathPrefixes.some((prefix) => normalized.startsWith(prefix))
@@ -487,6 +501,7 @@ for (const path of changedFiles) {
   const absolute = resolve(repoRoot, path)
   if (!isTestFile(path) &&
       !isRequirementDocument(path) &&
+      !isCatalogFile(path) &&
       existsSync(absolute) &&
       statSync(absolute).isFile() &&
       statSync(absolute).size <= 4_000_000) {
