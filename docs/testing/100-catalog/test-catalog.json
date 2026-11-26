@@ -35,15 +35,16 @@
     "billing.membership": {
       "description": "会员中心与订阅管理：一屏四要素、自动续费开关、升降级确认",
       "criticality": "P1",
-      "routes": ["/membership", "/membership/subscription"],
-      "apis": ["/app-api/trade/overview", "/app-api/trade/subscription/current"],
+      "routes": ["/membership", "/membership/subscription", "/membership/wallet"],
+      "apis": ["/app-api/trade/overview", "/app-api/trade/subscription/current", "/app-api/trade/wallet/record/page"],
       "tables": ["trade_subscription"],
       "playwrightTags": ["@feature:billing.membership"],
       "fastTests": ["agent-hlw-web/apps/pc/src/modules/membership/ui/labels.spec.ts"],
       "tests": [
         "agent-hlw-web/apps/pc/src/modules/membership/ui/labels.spec.ts",
         "agent-hlw-web/apps/pc/e2e/membership-page.spec.ts",
-        "agent-hlw-web/apps/pc/e2e/membership-login-resume.spec.ts"
+        "agent-hlw-web/apps/pc/e2e/membership-login-resume.spec.ts",
+        "agent-hlw-web/apps/pc/e2e/wallet-records.spec.ts"
       ]
     },
     "billing.orders": {

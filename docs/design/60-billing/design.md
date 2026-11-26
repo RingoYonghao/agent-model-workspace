@@ -2,7 +2,7 @@
 
 > 文档状态：draft
 > 责任域：产品与架构
-> 最后核对：2026-11-24
+> 最后核对：2026-11-26
 > 关联需求：BILL-001 ～ BILL-030
 > 代码证据：`agent-cloud-mini/yudao-module-pay`、`agent-cloud-mini/yudao-module-member`、`agent-cloud-mini/yudao-module-miniapp`、`agent-cloud-mini/yudao-gateway`、`agent-hlw-web/apps/pc/src/modules`、`agent-sys-web/src/views`
 > 测试映射：待补（第 15 章给出分层与用例清单，第 17 章给出交付切片与用例的对应关系，套件尚未创建）
@@ -1699,10 +1699,13 @@ public class BillingConfigCache {
 | 22 | GET | `/pay-method/list` | 当前区域可用支付方式（AC-E6） | — | 30/min | 8s |
 | 23 | POST | `/quote` | 含税报价（AC-K16） | 可选 | 30/min | 8s |
 | 37 | POST | `/subscription/{id}/downgrade/cancel` | 撤销待生效的降级（AC-K14） | **必填** | 10/min | 3s |
+| 39 | GET | `/wallet/record/page` | 账户余额明细，每行带来源订单号（AC-K15） | — | 60/min | 3s |
 
 **为什么升级预检是 `POST` 而不是 `GET`**：它带业务语义参数（`targetSkuCode`）且结果依赖当前订阅状态，`GET` 会被中间层与浏览器缓存。它**不写任何数据**，所以不需要幂等键——真正的写操作是 #6 下单。
 
 **`#37` 是 2026-11-24 新增的第 37 个接口**，AC-K14 第三条「在生效前可撤销降级」此前没有任何接口能实现。它只清 `pending_sku_id` / `pending_effective_at` 两列，不调渠道、不产生订单——降级本身也没调渠道（#15 的约束），所以撤销是纯本地操作。
+
+**`#39` 是 2026-11-26 新增的第 39 个接口**，补 AC-K15 的后半句「余额明细中每一笔都能追溯到产生它的订单」。原设计以为 `pay` 的既有流水页够用，实测不够（原因见 9.2.4 的更正），契约见 9.2.7。**它是只读接口**：钱包行不存在时返回空页，不建行（10.5.1「未持有余额的会员不建钱包行」）。
 
 #### 9.1.2 运营端（`/admin-api/trade/**`）
 
@@ -1776,7 +1779,7 @@ public interface BillingChannelClient {
 
 ### 9.2 接口的参数与报文
 
-**38 个接口全部有契约**：9.2.1 ～ 9.2.6 是六个核心接口（给全量 JSON 示例），9.2.7 ～ 9.2.9 是其余 32 个（给字段表，共用约定集中在 9.2.7 开头）。编号与 9.1 一一对应，`#n` 即 9.1 的序号。**新增接口时必须同时改 9.1 的清单与本节的一条契约**——只有清单没有契约，前端只能猜字段名。
+**39 个接口全部有契约**：9.2.1 ～ 9.2.6 是六个核心接口（给全量 JSON 示例），9.2.7 ～ 9.2.9 是其余 33 个（给字段表，共用约定集中在 9.2.7 开头）。编号与 9.1 一一对应，`#n` 即 9.1 的序号。**新增接口时必须同时改 9.1 的清单与本节的一条契约**——只有清单没有契约，前端只能猜字段名。
 
 #### 9.2.1 `POST /app-api/trade/order`
 
@@ -2002,7 +2005,9 @@ public interface BillingChannelClient {
 
 终身会员的 `nextCharge` 为 `null`，前端显示「无，终身有效」（AC-G1）。
 
-**`wallets` 是 AC-K15「会员可在会员中心看到该笔余额及其来源订单」的落点（10.5.1）**：`[]` 表示没有余额，前端不渲染该区块。来源订单不在本接口返回——它在 `pay_wallet_transaction.biz_id` 里，会员点「余额明细」时另取（本期复用 `pay` 的既有钱包流水页，不新建接口）。
+**`wallets` 是 AC-K15「会员可在会员中心看到该笔余额及其来源订单」的落点（10.5.1）**：`[]` 表示没有余额，前端不渲染该区块。来源订单不在本接口返回——它在 `pay_wallet_transaction.biz_id` 里，会员点「余额明细」时由 **#39** 另取。
+
+**2026-11-26 更正一处错误设计**：本节原先写「本期复用 `pay` 的既有钱包流水页，不新建接口」，**这句话做不到**。`pay` 的会员端流水接口是 `AppPayWalletTransactionController` 的 `/app-api/pay/wallet-transaction/page`，它经 `getOrCreateWallet` 写死 `userType=UserTypeEnum.MEMBER`（=1，主钱包），而币种余额在 11/12/13（10.5.1 方案 A）；它的响应 `AppPayWalletTransactionRespVO` 只有 `bizType` / `price` / `title` / `createTime`，**没有 `bizId`**——拿不到 `biz_id` 就答不出「这笔钱是哪一单的」，AC-K15 的后半句无从实现。改它等于改动一条不属于本项目的链路（且会让它在读余额时建行）。故新增 #39（见 9.2.7），`pay` 侧只加一条只读 RPC。
 
 **错误码**：无专属码。`periodQuota` 为 `null`（免费档无周期批次）不是错误，是正常态——前端据此显示「每日 N 次」。未登录由网关返 401，不走业务码。
 
@@ -2119,9 +2124,9 @@ public interface BillingChannelClient {
 | `1_060_003_006` | 目标档位不存在或已下架 |
 | `1_060_003_002` | 升终身的折算值与渠道报价不一致（AC-K13）——**本接口不调渠道**，此码在 #6 下单时返回；列在这里是为了让前端知道「预检通过不等于下单一定通过」 |
 
-#### 9.2.7 其余 19 个会员端接口
+#### 9.2.7 其余 20 个会员端接口
 
-以下按 9.1.1 的编号补齐会员端剩余 19 个（#2、#3、#4、#5、#7、#8、#10 ～ #13、#15、#16、#18 ～ #23、#37）。**共用约定**（本节所有接口都适用，不再逐条重复）：
+以下按 9.1.1 的编号补齐会员端剩余 20 个（#2、#3、#4、#5、#7、#8、#10 ～ #13、#15、#16、#18 ～ #23、#37、#39）。**共用约定**（本节所有接口都适用，不再逐条重复）：
 
 - 响应外层一律 `{code, data, msg}`；`code=0` 为成功，非 0 见 9.3 对应码段。
 - 金额一律最小单位十进制**字符串**，与 `currency` 同级（8.2）。
@@ -2333,6 +2338,25 @@ public interface BillingChannelClient {
 | 响应 `data` | `{currency, amount, taxAmount, totalAmount, taxInclusive, taxLabel, quoteExpiresAt}` |
 | 约束 | 调 `BillingChannelClient.quoteTax(amountMinor, currency, region)`；**报价有时效**（渠道返回的 `quoteExpiresAt`，通常几分钟），下单时重新算并校验差额（AC-K13 的「价格已变化，请重新确认」正是这条的落地）；幂等键**可选**（9.1.1 #23）——它是计算，不写数据 |
 | 错误码 | `1_060_000_000` / `1_060_000_002` |
+
+**#39 `GET /app-api/trade/wallet/record/page`** — 账户余额明细（AC-K15 后半句）
+
+| 项 | 内容 |
+|---|---|
+| 查询参数 | `currency`（**必填**）/ `pageNo`（默认 1）/ `pageSize`（默认 10，上限 50） |
+| 响应 `data` | `{list:[{id, currency, bizType, bizTypeLabel, title, price, balance, orderNo, createTime}], total}` |
+| `bizType` / `bizTypeLabel` | `3` 余额抵扣 / `4` 退款回补 / `5` 升级折算（`1` 充值、`2` 充值退款、`6` 转账在本期不会出现，出现则 `bizTypeLabel` 给数字，不猜文案） |
+| `price` | 最小单位字符串，**带符号**：正入账、负出账（`"-990"`）。前端据此决定要不要显示 `-`，不由 `bizType` 推断——退款回补是正数，但同一 `bizType` 将来也可能有负数调整 |
+| `orderNo` | **来源订单号，可为 `null`**。`null` 只有一种成因：订单已被物理删除（`deleted=1` 仍可解，物理删除不能）。前端对 `null` 不渲染链接，流水行照常显示——把「订单没了」渲染成「没有来源」会让人以为这条流水是凭空产生的 |
+| 实现 | pay 侧只读 RPC `PayWalletApi.getWalletTransactionPage(userId, userType, page)` → 按 `BillingCurrencyWalletType` 把币种翻成 `userType` → `trade` 侧把 `biz_id` 解成订单号：`PAYMENT` / `UPDATE_BALANCE` 的 `biz_id` 是 `trade_order.id`，`PAYMENT_REFUND` 的是 `trade_refund.id`（先查退款行拿到 `order_id`），两类 ID 批量 `selectByIds` 一次取全 |
+| 约束 | 只读，**不建钱包行**（钱包行不存在返回空页，不是 404）；`currency` 不在 `BillingCurrencyWalletType` 内返回 `1_060_001_004`（与下单时「该币种没有账户」同一个码）；只返回当前会员自己的流水 |
+| 错误码 | `1_060_001_004` 该币种不支持余额 |
+
+**为什么这条链路必须在 trade 里拼，pay 不能自己给订单号**：`biz_id` 里存的是 trade 的主键，pay 拿到它什么也答不出来；反过来 trade 的 DAL 不碰 pay 的表（`grep pay_wallet dal/` 零命中），只能走 RPC。跨模块读的既有形态是 `OperateLogApi` 那类分页 RPC（`@SpringQueryMap` + `PageParam` + `PageResult`），这里沿用。
+
+**为什么退款行要过一层**：`PAYMENT_REFUND` 的 `biz_id` 是 `trade_refund.id` 而不是订单 ID（10.6.1 的退款回补写的是退款记录）。不认这一层，退款行的 `orderNo` 会永远为空——而退款恰恰是用户最想追溯的那一笔。
+
+**为什么 `price` 带符号而不是给一个 `direction` 字段**：符号已经是最短的正负表达，再加一个方向字段就有两个真源，二者不一致时没人知道该信哪个。
 
 #### 9.2.8 其余 12 个运营端接口
 
@@ -3213,13 +3237,26 @@ POST /order { skuCode, currency, useWallet: true }
 
 **会员中心必须展示余额**：`#17 /overview` 的 `balance` 块加两个字段（见 9.2.4），`#4 /balance` 同样。**AC-K15 要求「会员可在会员中心看到该笔余额及其来源订单」**，来源订单靠 `pay_wallet_transaction.biz_id` 存 `trade_order.id` 实现。
 
-**落点（2026-11-26 已实现，任务行 T68b / T75b）**：本节三条逐条对上，另附两处实现口径与两处上游 pay 修复。
+**「及其来源订单」是一条独立要求，不能靠 `wallets` 满足**（2026-11-26 补）：`wallets` 只给「USD 还有 4.95」，答不出「这 4.95 是哪一单折算的」。而 AC-K15 的第二句写得更死——**「余额明细中每一笔都能追溯到产生它的订单」**，这是对**流水行**的要求，不是对余额数字的要求。落点是 `#39 /wallet/record/page`（9.2.7），每行带 `orderNo`；PC 页面 `/membership/wallet` 渲染它，会员中心与积分页的钱包行各有一个入口链过去。
+
+**为什么 `biz_id` 的三种含义必须逐一对上**：同一列在不同 `biz_type` 下指向不同的表，漏认一种就有一类流水永远追溯不到。
+
+| `biz_type` | `biz_id` 存的是 | 怎么解成订单号 |
+|---|---|---|
+| 3 `PAYMENT`（余额抵扣） | `trade_order.id` | 直接查单 |
+| 4 `PAYMENT_REFUND`（退款回补） | `trade_refund.id` | 先查退款行拿 `order_id`，再查单 |
+| 5 `UPDATE_BALANCE`（升终身折算） | `trade_order.id`（升级单） | 直接查单 |
+
+**为什么这条链路跨了三个服务而不是加在 pay 上**：`biz_id` 是 trade 的主键，pay 拿到它答不出任何东西；而 trade 的 DAL 不碰 pay 的表，只能走 RPC。所以 pay 侧新增一条**只读** RPC `PayWalletApi.getWalletTransactionPage`（按 `(userId, userType)` 取，不建行），trade 侧 `WalletRecordQueryService` 把 `biz_id` 批量解成订单号。**不能复用 pay 会员端既有的 `/app-api/pay/wallet-transaction/page`**：它写死 `userType=1`（主钱包，而币种余额在 11/12/13）且响应里没有 `bizId`——改它要动一条不属于本项目的链路，还会让它在读余额时建行。
+
+**落点（2026-11-26 已实现，任务行 T68b / T75b / T68c / T75c）**：本节四条逐条对上（第 4 条是 AC-K15 后半句的余额明细），另附四处实现口径与两处上游 pay 修复。
 
 | # | 本节要求 | 实现落点 |
 |---|---|---|
 | 1 | 余额按币种分账户 | `trade/service/wallet/BillingCurrencyWalletType`：`USD=11` / `EUR=12` / `JPY=13`（`BASE=10`），是「币种 → `pay_wallet.user_type`」的**唯一**对照表，入账 / 扣减 / 读取三处都只从它取 |
 | 2 | `reduceWalletBalance` RPC | `PayWalletApi.reduceWalletBalance(PayWalletReduceBalanceReqDTO)` + 同批的 `PayWalletApi.listWallets(userId, userTypes)`（**只读、不建行**） |
 | 3 | `POST /order` 加 `useWallet` | `AppOrderCreateReqVO.useWallet` → `OrderServiceImpl.resolveWalletAmount`，响应 `walletAmount` / `payableAmount` 见 9.2.x |
+| 4 | 余额明细可追溯来源订单（AC-K15 后半句，**2026-11-26 补，任务行 T68c / T75c**） | pay：`PayWalletApi.getWalletTransactionPage`（只读、不建行）→ trade：`WalletRecordQueryService` 解 `biz_id` → `#39 GET /trade/wallet/record/page` → PC：`/membership/wallet`。契约见 9.2.7 |
 
 **四处实现口径**（本节写的是结论，这里是「代码为什么这么写」）：
 
@@ -3920,7 +3957,7 @@ sequenceDiagram
 |---|---|---|---|
 | 单元 | `CurrencyScale` / `ProrationCalculator`（仅升终身用）/ `UpgradeService` 叠加计算 / `SubscriptionStatusMapper` / `BillingGateService` 判定 / `RiskService` 窗口计数 / `BillingConfigCache` 刷新 | JUnit 5 | ~78 |
 | 仓储 | Mapper 的租户过滤、唯一索引冲突、分页 | `@MybatisTest` + H2 或真库 | ~25 |
-| 契约 | 38 个接口的入参校验、错误码、幂等 | Spring MockMvc | ~48 |
+| 契约 | 39 个接口的入参校验、错误码、幂等 | Spring MockMvc | ~49 |
 | 集成 | 下单 → 支付 → 权益到账全链路（Mock 渠道） | SpringBootTest + WireMock | ~12 |
 | 端到端 | 五个页面的主路径（含登录续跑、支付回跳） | Playwright（`--browser=msedge`） | ~15 |
 | 真机 | 租户过滤、渠道回调、定时任务 | 手工 + 真实 Stripe 测试模式 | ~10 |
@@ -4019,14 +4056,14 @@ sequenceDiagram
 | 文档门禁 | `cd agent-model-workspace && node scripts/quality/docs-check.mjs` |
 | 审计列校验 | 迁移后跑 8.1.20 第 15 步的 SQL，期望 0 行 |
 
-**未执行的验证**（本文写作时，设计阶段尚未开始编码）：
+**验证执行情况（2026-11-26 更新）**：
 
 | 项 | 状态 |
 |---|---|
-| 上述全部测试 | **未执行**，代码不存在 |
-| `docs-check` | 本文写作后执行，结果见 15.5 |
-| 真机租户验证 | **未执行**，需先建表 |
-| 真实 Stripe 测试模式联调 | **未执行**，依赖 KYB |
+| 上述全部测试 | **已执行**：trade 全模块 **701 条**、pay 全模块 **206 条**（35 skipped 为既有）全绿；PC `pnpm verify` **55 文件 457 条**全绿；Playwright e2e **26 条**（msedge）全绿（含 `wallet-records.spec.ts` 4 条与 `points-page.spec.ts` 的钱包入口 1 条） |
+| `docs-check` | 见 15.5 |
+| 真机租户验证 | **已执行**（S1 建表后逐片真机验，记录在各任务行的 ✅ 段）；未覆盖的项逐条写在该段「未执行」里 |
+| 真实 Stripe 测试模式联调 | **未执行**，依赖 KYB（渠道侧一律 `@MockitoBean` / WireMock） |
 
 ### 15.5 本文的文档门禁结果
 
@@ -4132,7 +4169,7 @@ docs-check OK: 69 Markdown files, 41 substantive docs, 378 unique requirement ID
 
 ### 17.2 九个切片
 
-**交付物列里的 `#n` 是 9.1 的接口序号，38 个接口全部有归属**——这一列不写接口号，拆任务时就只能靠「交付物」那串名词猜，猜漏一个（如 `#22 pay-method/list`）在验收时才会暴露。**验收列覆盖全部 94 条**，每一片认领的条目在它落地时就从「不可验收」变成「可验收」。
+**交付物列里的 `#n` 是 9.1 的接口序号，39 个接口全部有归属**——这一列不写接口号，拆任务时就只能靠「交付物」那串名词猜，猜漏一个（如 `#22 pay-method/list`）在验收时才会暴露。**验收列覆盖全部 94 条**，每一片认领的条目在它落地时就从「不可验收」变成「可验收」。
 
 | # | 切片 | 交付物（含接口号） | 让哪些验收可验收 | 依赖 | 可否独立上线 |
 |---|---|---|---|---|---|
@@ -4140,7 +4177,7 @@ docs-check OK: 69 Markdown files, 41 substantive docs, 378 unique requirement ID
 | **S2** | 商品与套餐页 | `trade_sku` / `trade_price` / `trade_entitlement_template` 的运营数据与查询；`#1 /plan/list`、`#2 /plan/{code}`、`#3 /entitlement/spec`；PC `modules/plans` | AC-A1 ～ A7、A10、A11（读侧）；AC-K2（读侧：`purchasable=false` + `blockReason`，**字段形状可先做，`REGION_BLOCKED` 的实际判定等 A6**）；AC-J1 / J2（含税标注与三份条款引用由 `#2` 返回） | S1 | **可**：`billing.enabled=false` 时页面只读，购买按钮隐藏 |
 | **S3** | 订单与支付 | `#6 POST /order`、`#7 /order/page`、`#8 /order/{no}`、`#9 /order/{no}/pay`、`#10 /order/{no}/cancel`、`#22 /pay-method/list`、`#23 /quote`；`pay` 加 `STRIPE` 枚举 + `StripePayClient` + `#36 POST /admin-api/pay/notify/stripe`（`PayNotifyController` Stripe 分支）；`trade_channel_event` 幂等；`pay_state` 的写入与回查（10.3.1，含 `TradeOrderApi.notifyPayProgress` 与 9.4 的事件订阅清单）；区域判定与税额落库（**区域判定等 AMB-317**，税额不依赖它，可先做） | AC-D1 ～ D7、AC-E1 ～ E6；AC-K2（写侧：下单拒绝，**待 A6**）、AC-K3、AC-K7、AC-K9、AC-K11、AC-K12、AC-K16 | S2 | 可（开关控制）；**区域判定那一段单列，等 A6 结论** |
 | **S4** | 权益与积分 | `BillingLedgerService`（批次 / 流水 / 余额三件套）、`BillingGateService`（五维判定）、`member_quota_daily`（**含 `used` 的 UPSERT 写入点**，8.1.15(1)）、`insight_session.round_count`、三处前置判定（导出 / 分享 / 解读）、`#4 /balance`、`#5 /point/record/page`；**PC 端配套**：导出入口「可见但拦截 + 升级引导」、`purchaseReturn` 登录续跑载荷（BILL-013 / 014） | AC-B1 ～ B7、AC-C1 ～ C9、AC-A8 / A9、AC-E7 / E8、AC-I4（`ledger` 是唯一写入口）、AC-I7（`trade_gate_trace` 的留痕与归档） | S3 | 可（开关控制） |
-| **S5** | 订阅 | `trade_subscription` 全生命周期、周期推进与额度发放（含手动续费 `effective_time` 落点）、`#11 /subscription/current`、`#12 /auto-renew`、`#13 /renew`、`#14 /upgrade`（预检，含 `UpgradeService`）、`#15 /downgrade`、`#16 /management-entry`、`#37 /downgrade/cancel` | AC-F1 ～ F11；AC-K4、K5、K10、K13、K14、K15 | S4 | 可（开关控制） |
+| **S5** | 订阅 | `trade_subscription` 全生命周期、周期推进与额度发放（含手动续费 `effective_time` 落点）、`#11 /subscription/current`、`#12 /auto-renew`、`#13 /renew`、`#14 /upgrade`（预检，含 `UpgradeService`）、`#15 /downgrade`、`#16 /management-entry`、`#37 /downgrade/cancel`、`#39 /wallet/record/page` | AC-F1 ～ F11；AC-K4、K5、K10、K13、K14、K15 | S4 | 可（开关控制） |
 | **S6** | 退款与申诉 | `#26 POST /refund`（运营）、`#20 POST /appeal`、`#21 /appeal/page`、`#31 /admin-api/trade/appeal/page`、`#38 POST /appeal/{id}/conclude`；`trade_refund`、`trade_appeal`、回滚链路（10.6，含 10.6.1 已消费公式与 10.6.3 升级单回滚） | AC-H1 ～ H5、AC-K8（回滚部分） | S3、S4 | 可（开关控制） |
 | **S7** | 通知 | `member_notice` 八类通知写入（含 AC-I5 的四类结果与 AC-I6 的额度到期提醒）、邮件兜底、`#18 /notice/page`、`#19 /notice/{id}/read`、到期提醒任务 | AC-I1、AC-I5、AC-I6；AC-F3 / F4（展示部分） | S5、S6 | 可（开关控制） |
 | **S8** | 对账与风控 | `trade_reconcile_batch` / `_diff`、`ReconcileJob`、`#28 /reconcile/batch/page`、`#29 /reconcile/diff/page`、`#30 /reconcile/diff/{id}/handle`、`#35 /reconcile/diff/export-excel`；`trade_risk_action`、`RiskService`、`TradeRiskApi.notifyDispute` / `notifyDisputeClosed`（10.9.1 解冻与冲正）、`#32 /risk/action/page`、`#33 /risk/action/{id}/release`、`#34 /risk/dispute/count` | AC-I2、AC-I7（对账侧）；AC-K8（处置部分）、BILL-028 | S3、S6 | 可（开关控制） |
@@ -4174,10 +4211,10 @@ docs-check OK: 69 Markdown files, 41 substantive docs, 378 unique requirement ID
 
 ### 17.5 这一节不能替代什么
 
-**它不能替代排期。** 本章只定顺序与边界，不定人力与工时——每片的实际工作量取决于团队对 yudao 的熟悉程度，那不是我能在文档里判断的。**任务拆分已在 [tasks.md](tasks.md)**：119 个任务、577h、关键路径 96h（含统一验收 102h），逐片按「基础设施 / 数据层 / 服务层 / 接口层 / 前端层 / 测试」六层列出，每行带端、工时、依赖、并行与完成标准。本章只定切片顺序与边界，任务级顺序以 tasks.md 的 `依赖：` 为准。
+**它不能替代排期。** 本章只定顺序与边界，不定人力与工时——每片的实际工作量取决于团队对 yudao 的熟悉程度，那不是我能在文档里判断的。**任务拆分已在 [tasks.md](tasks.md)**：124 个任务、611h、关键路径 96h（含统一验收 102h），逐片按「基础设施 / 数据层 / 服务层 / 接口层 / 前端层 / 测试」六层列出，每行带端、工时、依赖、并行与完成标准。本章只定切片顺序与边界，任务级顺序以 tasks.md 的 `依赖：` 为准。
 
 **判定「可以开始排期」的条件**：S1 的 DDL 评审通过、S2 的接口形状（9.2.3）评审通过、以及 16.1 的六条假设逐条有结论。三者缺一，排出来的期会在中途返工。
 
-**这三条当前的状态（2026-11-24 逐节核对）**：S1 的 17 张表 DDL 与 S2 的接口形状在本文内自洽（表 → 列 → 接口 → 验收无断链），两份文档的验收与接口覆盖完整（94/94 条 AC、38/38 个接口有切片归属）。**16.1 六条里 A5 已核实成立，A6 仍未定**（登记为 AMB-317）——A1～A4 都有结论。因此 **S1 ～ S9 全部可以立即开工**：A6 只影响「把 `RegionResolver` 的结果接进 `#1` / `#6`」这两行调用（tasks.md 的 4.4），判定逻辑与下单主链路都不依赖它。原先写的「S3 及以后要等 A6」把范围说大了——三种落地方式的差异只在「国别从哪来」，不在「命中后怎么判」。
+**这三条当前的状态（2026-11-24 逐节核对）**：S1 的 17 张表 DDL 与 S2 的接口形状在本文内自洽（表 → 列 → 接口 → 验收无断链），两份文档的验收与接口覆盖完整（94/94 条 AC、39/39 个接口有切片归属）。**16.1 六条里 A5 已核实成立，A6 仍未定**（登记为 AMB-317）——A1～A4 都有结论。因此 **S1 ～ S9 全部可以立即开工**：A6 只影响「把 `RegionResolver` 的结果接进 `#1` / `#6`」这两行调用（tasks.md 的 4.4），判定逻辑与下单主链路都不依赖它。原先写的「S3 及以后要等 A6」把范围说大了——三种落地方式的差异只在「国别从哪来」，不在「命中后怎么判」。
 
 **还有一条自检，比上面三条更容易漏**：**每一张新表、每一个新增的枚举列都要能回答「谁写它、谁读它」**。`member_quota_daily.used` 曾是一张「只被读、没人写」的表——DDL 评审能过、接口形状评审能过、假设也有结论，但照着做出来的免费档额度永远不会耗尽。**`trade_order.pay_state` 犯过同一类错**：8.1.5 给了六个取值、10.3.1 给了映射表，但 `TradeOrderApi` 里只有 `notifyPaid`，没有写 `1/2/4/5` 的入口，且没有「我方订阅哪些渠道事件」的清单——照原稿实现，`pay_state` 永远停在 0。现在补了 `notifyPayProgress` 与事件清单（6.2.3、10.3.1）。拆任务时对 17 张表**逐张、逐列**过一遍这个问题，比评审文档更可靠：表级自检会放过列级缺陷。
