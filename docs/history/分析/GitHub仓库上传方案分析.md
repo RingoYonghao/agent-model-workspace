@@ -67,8 +67,8 @@ agent-model/
 | `agent-platform` | Spring Boot 4.0.5 / JDK 25 / Maven，9 个 module | AI Agent 平台后端，端口 38083 |
 | `agent-cloud-mini` | yudao-cloud fork / JDK 25 / Maven，11 个顶层 module | 业务后端（gateway/system/member/miniapp/infra/im/pay/ai） |
 | `agent-mail-sender` | 独立 Java 21 / Maven 单 module | SMTP 兼容层，端口 38090。**因 JDK 25 默认禁用 `TLS_RSA_*`，为老 SMTP 网关单独拆出的进程** |
-| `agent-hlw-web` | pnpm 12 + turbo + Vue 3，`apps/pc` + 7 个 `packages/*` | PC 门户（海外版），端口 3100 |
-| `agent-miniapp` | uni-app + Vue 3 + npm | 微信小程序 / H5 / App，端口 5173 |
+| `agent-hlw-web` | pnpm 12 + turbo + Vue 3，`apps/pc` + 7 个 `packages/*` | PC 门户（海外版），端口 3200 |
+| `agent-miniapp` | uni-app + Vue 3 + npm | 微信小程序 / H5 / App，端口 3100 |
 | `agent-ai-web` | Vue 3 + Vite + Element Plus，npm（包名仍是 `agent-web`） | Agent 平台控制台，端口 3000 |
 | `agent-sys-web` | yudao admin fork（包名仍是 `yudao-ui-admin-vue3`），pnpm | 管理后台，端口 80 `/sys/` |
 

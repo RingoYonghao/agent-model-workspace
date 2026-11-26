@@ -2527,7 +2527,7 @@ private int normalizeHeadingLevel(int level, int baseLevel) {
 
 #### 9.30.4 结尾去重
 
-`dropDuplicateClosing()`：仅当**最后一个块**是段落且含「仅供参考」或「人生在于自身的努力」时移除 —— 页脚已声明来源，正文不必重复。正文中间出现的同类句子不动。
+`dropDuplicateClosing()`：仅当**最后一个块**是段落且含「仅供参考」或「人生在于自身的选择和努力」时移除 —— 页脚已声明来源，正文不必重复。正文中间出现的同类句子不动。
 
 #### 9.30.5 技能侧只改「怎么写」，不改「怎么算」
 
@@ -2569,7 +2569,7 @@ private int normalizeHeadingLevel(int level, int baseLevel) {
 
 | # | 假设 | 改造前位置 | 换技能后的症状 |
 |---|---|---|---|
-| 1 | 结尾免责语是「仅供参考 / 人生在于自身的努力」 | `isClosingDisclaimer` | 换句话术 → 文末两句免责 |
+| 1 | 结尾免责语是「仅供参考 / 人生在于自身的选择和努力」 | `isClosingDisclaimer` | 换句话术 → 文末两句免责 |
 | 2 | 行内只认 `**加粗**` | `RichText` | 技能改用 `*斜体*` → 星号外露 |
 | 3 | 表格是 `|` 管道表 | `addTable` | HTML 表 → 整段变文字 |
 | 4 | 「最浅一级 = 章节」 | `normalizeHeadingLevel` | 技能的 `#` 是文档标题 → 全篇降一级 |
@@ -2802,12 +2802,12 @@ defaults:            # 与代码默认一致
   inline: bold
   tables: pipe
   headingBase: auto
-  disclaimers: [仅供参考, 人生在于自身的努力]
+  disclaimers: [仅供参考, 人生在于自身的选择和努力]
   bullets: ["- ", "* "]
   orderedSuffix: [".", "、"]
 profiles:
   "bazi|bazi":
-    disclaimers: [八字分析仅供参考, 人生在于自身的努力和选择]
+    disclaimers: [八字分析仅供参考, 人生在于自身的选择和努力]
 ```
 
 匹配顺序：`module|skill` → `module|*` → `*|skill` → `defaults` → 代码默认。

@@ -205,7 +205,7 @@ $env:PGCLIENTENCODING='UTF8'
 | PostgreSQL | `F:\ProgramFiles\PostgreSQL\17` | psql 在 `bin\` |
 | 浏览器 | Microsoft Edge（自动化用 playwright-core 指定 msedge 路径） | **本机没装 Chrome** |
 | 终端编码 | PowerShell 默认 GBK | 中文输出易乱码，见第 12 节 |
-| PowerShell | 测试脚本要求 **PowerShell 7（`pwsh`）** | `package.json` 的 `test:*` 与 `scripts/quality/*.ps1` 内部都用 `pwsh` 起子进程，`Get-Content` 按 UTF-8 读中文 JSON。本机只装了 5.1（`powershell.exe`），直接跑会报「无法将"pwsh"项识别为 cmdlet」或 `ConvertFrom-Json` 解析失败；装 pwsh 7 后再跑，否则只能手工逐个执行 `node scripts/quality/*.mjs` |
+| PowerShell | **7.6.10（MSI，`C:\Program Files\PowerShell\7\pwsh.exe`）** + 系统自带 5.1 | 测试脚本要求 pwsh 7：`package.json` 的 `test:*` 与 `scripts/quality/*.ps1` 内部都用 `pwsh` 起子进程，`Get-Content` 按 UTF-8 读中文 JSON，且用到 `[System.IO.Path]::GetRelativePath`。运维脚本（`agent.cmd` → `start/stop/status.ps1`）走 5.1，保持任何 Windows 开箱可跑。**别用 winget 装 MSIX 版**：GitHub 发的 msixbundle 没有 Store 许可，启动报 `0xC0EA0001 找不到可用的应用程序许可证`（本机 `EnableLUA=0`，侧载策略也为空）；要装就用 7.6.10 的 MSI。详见第 12 节 |
 
 ---
 
@@ -508,7 +508,8 @@ http://<当前公网IP>:3200    仅可信临时联调，禁止直接开放 dev s
 2. **必须 `clean package`**：否则 maven 跳过重打，jar 里是旧模块（现象：改了代码行为没变）。
 3. **多租户拦截器自动加 `tenant_id`**：新建表不登记 `yudao.tenant.ignore-tables` 会 500；单元测试（Mapper mock）发现不了，必须真机验证。
 4. **两套 Jackson**：HTTP 层 Jackson 3（`tools.jackson`），文档域 Jackson 2（`com.fasterxml`）。VO 里直接写 `com.fasterxml...JsonNode` 会 500，用 `Object` 接再转。
-5. **PowerShell 编码**：终端 GBK，中文输出/中文 SQL 易乱码或引号报错。→ 脚本输出写 UTF-8 文件再读；SQL 写成 `.sql` 文件 `psql -f` 并设 `PGCLIENTENCODING=UTF8`；`$pid` 是只读变量。
+5. **PowerShell 编码**：终端 GBK，中文输出/中文 SQL 易乱码或引号报错。→ 脚本输出写 UTF-8 文件再读；SQL 写成 `.sql` 文件 `psql -f` 并设 `PGCLIENTENCODING=UTF8`；`$pid` 是只读变量。**5.1 的 `Get-Content -Raw` 按 GBK 解码 UTF-8 文件**，读 `docs/testing/100-catalog/*.json` 会 `ConvertFrom-Json` 失败（报错位置在几千字符之后，看不出是编码问题）；5.1 写 `-Encoding utf8` 还带 BOM，Node 侧读要 `utf-8-sig`。
+5b. **别用 winget 装 PowerShell 的 MSIX 版**：`winget install Microsoft.PowerShell` 装的是 GitHub 的 msixbundle，本机没有对应 Store 许可，启动报 `0xC0EA0001 找不到可用的应用程序许可证`（`EnableLUA=0` + 侧载策略为空时必现）。装 7.6.10 的 MSI（`/qn /norestart ADD_PATH=1`），装到 `C:\Program Files\PowerShell\7`，不走 MSIX 许可。卸载坏包用 `Get-AppxPackage -Name Microsoft.PowerShell | Remove-AppxPackage`，否则残留别名会抢先命中。
 6. **`playwright-cli` 默认找 Chrome**（本机没有）→ `--browser=msedge`；playwright-core 需显式 `executablePath`。
 7. **dev 代理指向 gateway**：gateway 没起时「登录点了没反应」，vite 日志是 `ECONNREFUSED /app-api`。
 8. **`skill_name` 是生成列**：`insert into archive_entry(... skill_name ...)` 报错，写 `gen_meta = jsonb_build_object('skill','bazi')`。
