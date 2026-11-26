@@ -3213,6 +3213,28 @@ POST /order { skuCode, currency, useWallet: true }
 
 **会员中心必须展示余额**：`#17 /overview` 的 `balance` 块加两个字段（见 9.2.4），`#4 /balance` 同样。**AC-K15 要求「会员可在会员中心看到该笔余额及其来源订单」**，来源订单靠 `pay_wallet_transaction.biz_id` 存 `trade_order.id` 实现。
 
+**落点（2026-11-26 已实现，任务行 T68b / T75b）**：本节三条逐条对上，另附两处实现口径与两处上游 pay 修复。
+
+| # | 本节要求 | 实现落点 |
+|---|---|---|
+| 1 | 余额按币种分账户 | `trade/service/wallet/BillingCurrencyWalletType`：`USD=11` / `EUR=12` / `JPY=13`（`BASE=10`），是「币种 → `pay_wallet.user_type`」的**唯一**对照表，入账 / 扣减 / 读取三处都只从它取 |
+| 2 | `reduceWalletBalance` RPC | `PayWalletApi.reduceWalletBalance(PayWalletReduceBalanceReqDTO)` + 同批的 `PayWalletApi.listWallets(userId, userTypes)`（**只读、不建行**） |
+| 3 | `POST /order` 加 `useWallet` | `AppOrderCreateReqVO.useWallet` → `OrderServiceImpl.resolveWalletAmount`，响应 `walletAmount` / `payableAmount` 见 9.2.x |
+
+**四处实现口径**（本节写的是结论，这里是「代码为什么这么写」）：
+
+1. **`listWallets` 与 `getOrCreateWallet` 分开**：`#4` / `#17` 每次都要按币种列余额，复用 `getOrCreateWallet` 会让一个从没升过终身的会员点一下余额页就多出三个 0 元钱包行，与本节「未持有余额的会员不建钱包行」直接冲突。批量而不是逐个：会员中心一屏要显示全部币种，逐个是 3 次 RPC 往返。
+2. **扣减幂等按 `(bizId, PAYMENT)` 在 pay 侧判重**：`trade` 的「扣余额 + 置已支付」跨两个服务，`notifyPaid` 重试会再调一次。判重放 pay 侧而不是给 `pay_wallet_transaction` 加唯一索引——与本节选方案 A 而不用 B 是同一条理由：不动上游表结构。
+3. **钱包行不存在抛 `WALLET_NOT_FOUND`（`1_007_007_000`）业务码**，不用 `Assert.notNull`。走扣减说明调用方认为有余额可扣，惰性建一个 0 元钱包再报「余额不足」会把「账户类型映射错了」掩盖成一个金额问题；而断言异常到 Feign 那头只剩一个 500，调用方没法按码给文案。
+4. **扣减时机在 `notifyPaid`，不在下单**：本节只写了「扣余额与置 PAID 必须同事务」，没写扣在哪一步。放下单时扣，用户放弃支付就是「钱扣了、订单没付」；放 `notifyPaid` 时，渠道付了多少与余额扣了多少是同一笔业务的两半。纯余额单（`payable == 0`）在下单当刻调 `notifyPaid(orderNo, null, paidTime)` 结算，且必须经 `ObjectProvider<OrderService>` 取**事务代理**调用——类内 `this.notifyPaid` 绕过代理，事务与「`status=0` 条件更新」那道唯一幂等闸门会一起失效。
+
+**两处上游 `pay` 缺陷（只有真机跑得出来，单测发现不了）**：
+
+1. `RedisKeyConstants.PAY_WALLET_LOCK` 原为 `pay_wallet:lock:%d`，而 `PayWalletLockRedisDAO.formatKey` 传的是 `String` 主键（`pay_wallet.id` 是 `varchar(64)`），**每一次余额变更**都抛 `IllegalFormatConversionException: d != java.lang.String`。此前从未暴露，是因为钱包链路（充值 / 钱包支付）在本项目里从未被真正调用过、`pay_wallet` 一直是 0 行。已改为 `%s`。
+2. 扣减要能区分「没有账户」与「余额不足」，而 `PayWalletApi` 原来只有 `getOrCreateWallet`（会建行）。新增的读方法走 `selectByUserIdAndType`，扣减入口先读后判，不建行。
+
+**真机验证（2026-11-26，gateway + pay + trade 重启后）**：`GET /balance` 返回 USD 钱包与服务端算的 `balanceLabel`；部分抵扣单 `walletAmount=500` / `payableAmount=490` 且当刻未扣；纯余额单当刻 `status=PAID`、`pay_order_id` 为空、订阅行已建、`pay_wallet.balance` 2000→1010、`pay_wallet_transaction` 恰好一行（`biz_id = trade_order.id`、`price=-990`）；同幂等键重放不重复建单也不重复扣；积分包 → `1_060_001_005`；只有 USD 账户时下 EUR 单 `walletAmount=0`；CNY → 既有 `1_060_000_002`；不传 `useWallet` → `walletAmount=0` / `payableAmount=990`；纯余额单退款后钱包 1010→2000、`biz_type=4` 行以 `refundId` 为键、订单 `status=40`、`trade_refund.status=2`、`channelRefundId: null`；JPY 账户 `balanceLabel="1500"`、`wallets` 顺序 USD→JPY。**未验证**：真实 Stripe 渠道退款与钱包拆分同时发生（本机无 `STRIPE_SECRET_KEY`，`RefundServiceTest` 用 `@MockitoBean` 给渠道）；同一账户的并发余额竞争（单实例，靠 pay 侧 Redisson 锁，未压测）；小程序端没有确认页，本期 AC-K15 的用户入口只在 PC。
+
 ### 10.6 退款与拒付回滚
 
 ```mermaid
