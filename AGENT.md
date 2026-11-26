@@ -67,8 +67,8 @@
 | miniapp | 38088 | 小程序业务域 |
 | mail-sender | 38090 | 邮件服务 |
 | sidecar | 39100 | 排盘引擎 |
-| PC 门户 | 3100 | `agent-hlw-web` |
-| 小程序 H5 | 5173 | `agent-miniapp`，路径 `/h5/` |
+| PC 门户 | 3200 | `agent-hlw-web` |
+| 小程序 H5 | 3100 | `agent-miniapp`，路径 `/h5/` |
 | 平台控制台 | 3000 | `agent-ai-web` |
 | 管理后台 | 80 | `agent-sys-web` |
 

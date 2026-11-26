@@ -103,7 +103,7 @@ Redis 会话和 MinIO 配置。PR 门禁不连接这些基础设施；Merge/Nigh
 示例：
 
 ```ts
-await page.goto('http://e2e-auth.hlw.test:3100/home')
+await page.goto('http://e2e-auth.hlw.test:3200/home')
 const result = await page.evaluate(() =>
   fetch('/admin-api/system/tenant-channel/resolve-host?channelType=MEMBER_WEB_HOST')
     .then((response) => response.json()),

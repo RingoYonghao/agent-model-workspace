@@ -30,9 +30,9 @@
 |---|---|---|---|---|
 | `agent-platform/` | AI Agent 平台后端（技能/智能体对话、LLM 兼容层、RAG、记忆） | **Java 25** + Spring Boot 3 + MyBatis-Plus + PG + Redis | **38083** | ✅ 后端 |
 | `agent-cloud-mini/` | yudao 微服务后端（会员/系统/基础设施/IM/支付/AI/**miniapp 业务域**） | **Java 25** + Spring Cloud + Nacos + PG + Redis | 网关 **38080**、system 38081、infra 38082、im 38084、member 38085、pay 38086、ai 38087、**miniapp 38088** | ✅ 后端 |
-| `agent-miniapp/` | 小程序 + H5 前端（主战场，含 13 语种 i18n、术语词典、每日一卦、档案） | uni-app + Vue3 + TS + Vite + lunar-typescript | H5 dev **5173**（路径 `/h5/`）、mp-weixin 构建产物 `dist/build/mp-weixin` | ✅ 前端 |
+| `agent-miniapp/` | 小程序 + H5 前端（主战场，含 13 语种 i18n、术语词典、每日一卦、档案） | uni-app + Vue3 + TS + Vite + lunar-typescript | H5 dev **3100**（路径 `/h5/`）、mp-weixin 构建产物 `dist/build/mp-weixin` | ✅ 前端 |
 | `agent-miniapp/sidecar/` | **排盘引擎**（八字/紫微/奇门/大六壬/六爻 的算盘服务） | Node + TS（`npm run sidecar:build` 打包） | **39100**（`/healthz`） | ✅ 外部管理，手工起 |
-| `agent-hlw-web/` | PC 门户前端（monorepo，包名 `@hlw/pc`，含 AI 解读、档案、导出） | pnpm workspace + Turbo + Vue3 + Vite | dev **3100** | ✅ 前端 |
+| `agent-hlw-web/` | PC 门户前端（monorepo，包名 `@hlw/pc`，含 AI 解读、档案、导出） | pnpm workspace + Turbo + Vue3 + Vite | dev **3200** | ✅ 前端 |
 | `agent-ai-web/` | Agent Platform **控制台**（平台管理后台，package.json 里 name 仍叫 `agent-web`） | Vue3 + Element Plus + Vite | dev **3000**（代理 `/api` → 38083） | ✅ 前端 |
 | `agent-sys-web/` | yudao 官方管理后台（账号 admin/admin123） | pnpm + Vue3 + Vite | dev **80**（`.env` 的 `VITE_PORT`） | ✅ 前端 |
 | `skills/` | 技能提示词（SKILL.md + 参考文件），平台从 `agent.skills.root` 扫描入库 | Markdown | — | — |
@@ -63,8 +63,8 @@
 ## 3. 运行架构（一图流）
 
 ```
-            ┌─ 小程序 / H5 ── agent-miniapp (H5 5173, dist/build/mp-weixin)
-用户端 ─────┼─ PC 门户 ────── agent-hlw-web (3100)
+            ┌─ 小程序 / H5 ── agent-miniapp (H5 3100, dist/build/mp-weixin)
+用户端 ─────┼─ PC 门户 ────── agent-hlw-web (3200)
             └─ 平台控制台 ─── agent-ai-web (3000)
 
   agent-miniapp / agent-hlw-web
@@ -109,10 +109,10 @@
 | 支付 | pay | 38086 | — | 可选（opt） |
 | AI 模块 | ai | 38087 | — | 可选（opt） |
 | **小程序业务域** | miniapp | 38088 | UP | `agent.cmd start miniapp` |
-| 小程序 H5 dev | miniapp-h5 | 5173 | DOWN | `agent.cmd start frontend miniapp-h5` |
-| PC 门户 dev | hlw-web | 3100 | UP | `agent.cmd start frontend hlw-web` |
-| 平台控制台 dev | —（agent-ai-web） | 3000 | DOWN | `cd agent-ai-web && npm run dev` |
-| 管理后台 dev | admin-web | 80 | DOWN | `agent.cmd start frontend admin-web` |
+| 小程序 H5 dev | miniapp-h5 | 3100 | DOWN | `agent.cmd start frontend miniapp-h5` |
+| PC 门户 dev | hlw-web | 3200 | UP | `agent.cmd start frontend hlw-web` |
+| 平台控制台 dev | ai-web | 3000 | DOWN | `agent.cmd start frontend ai-web` |
+| 管理后台 dev | sys-web | 80 | DOWN | `agent.cmd start frontend sys-web` |
 
 > 网络边界：只有 gateway 默认监听 `0.0.0.0:38080`；其余后端服务默认只监听
 > `127.0.0.1`。容器或跨机部署时通过 `SERVER_ADDRESS` 与
@@ -244,7 +244,7 @@ $env:PGCLIENTENCODING='UTF8'
 
 - 技术：uni-app + Vue3 + TS + Vite；`lunar-typescript` 做历法；13 语种 i18n（`src/i18n/locales/*.ts`，基准 569 key）；**术数术语词典**（`src/utils/terminology.ts`，前端兜底 + 后端 `miniapp_terminology` 下发）。
 - 脚本（`package.json`）：
-  - 开发：`npm run dev:h5`（5173，`/h5/` 路径）、`npm run dev:mp-weixin`
+  - 开发：`npm run dev:h5`（3100，`/h5/` 路径）、`npm run dev:mp-weixin`
   - 构建：`npm run build:h5`、`npm run build:mp-weixin`（产物 `dist/build/mp-weixin`，用微信开发者工具导入）
   - **检查门禁**：`type-check`(vue-tsc) / `i18n:check` / `tpl:check` / `theme:check` / `liuyao:check` / `ziwei:check` / `dlr:check` / `aiNote:check`
   - 引擎：`sidecar:build` / `sidecar:start` / `sidecar:verify`（smoke+parity+golden+sensitivity 全跑）
@@ -256,7 +256,7 @@ $env:PGCLIENTENCODING='UTF8'
 - 页面骨架：`pages/index`（首页，三 tab：命理/六爻/风水，六爻 tab 直跳起卦页）、`pages/liuyao/*`（index 起卦表单 / manual 指定爻 / coin 摇卦 / time 时间 / number 报数 / result 排盘 / daily 每日一卦 / chat AI 解卦 / history）、`pages/bazi/*`、`pages/archive/index`（我的档案/历史记录，含六爻回看）、`pages/community/*`、`pages/login`。
 - 上下文传参：**页面间用 storage**（`src/utils/liuyao/context.ts` 的 `liuyao-form` / `liuyao-result` / `liuyao-review`），不用 URL query（盘面 10~30KB）。
 
-### 7.4 agent-hlw-web（PC 门户，3100）
+### 7.4 agent-hlw-web（PC 门户，3200）
 
 - pnpm + Turbo monorepo，实际应用在 `apps/pc`，共享包 `@hlw/contracts` `@hlw/domain` `@hlw/ui-pc`。
 - 脚本：`pnpm dev`（→ `--filter @hlw/pc dev`）、`pnpm build`、`pnpm verify`（lint + boundary + typecheck + test，`test` 单测 334 个）。
@@ -351,13 +351,13 @@ F:\maven\maven-3.9.16_agent\bin\mvn.cmd -B -pl agent-bootstrap -am -DskipTests c
 ```bat
 :: 小程序 H5
 cd /d f:\Workspaces\58部门ai\agent-model\agent-miniapp
-npm run dev:h5                    :: http://localhost:5173/h5/
+npm run dev:h5                    :: http://localhost:3100/h5/
 npm run type-check & npm run i18n:check & npm run tpl:check
 npx uni build -p mp-weixin        :: 产物 dist/build/mp-weixin
 
 :: PC 门户
 cd /d f:\Workspaces\58部门ai\agent-model\agent-hlw-web
-pnpm dev                          :: http://localhost:3100
+pnpm dev                          :: http://localhost:3200
 pnpm verify                       :: lint + boundary + typecheck + test
 
 :: 平台控制台
@@ -457,15 +457,15 @@ npm run dev                       :: http://localhost:3000
    若外层反向代理会改写 Host，必须把最终用户访问的完整 Origin 加入
    `yudao.security.bff.allowed-origins`，不能要求用户逐个改前端配置。
 6. 租户渠道解析顺序为：`host:port` 精确匹配 → 同主机不带端口匹配
-   （适配 `yunshua:3100` 对应已配置的 `yunshua`）→ 当前 `tenant-id` 的默认 PC
+   （适配 `yunshua:3200` 对应已配置的 `yunshua`）→ 当前 `tenant-id` 的默认 PC
    渠道。端口级渠道仍优先，不会被主机级配置覆盖。
 
 本地地址示例：
 
 ```text
-http://localhost:3100       PC 门户
-http://yunshua:3100         hosts 指向本机时的机器名访问
-http://<当前公网IP>:3100    仅可信临时联调，禁止直接开放 dev server
+http://localhost:3200       PC 门户
+http://yunshua:3200         hosts 指向本机时的机器名访问
+http://<当前公网IP>:3200    仅可信临时联调，禁止直接开放 dev server
 ```
 
 若出现 Host 被拒，先确认访问的是 Vite dev server 还是生产静态站点；生产环境

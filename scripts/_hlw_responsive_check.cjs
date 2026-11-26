@@ -12,7 +12,7 @@ const { chromium } = require('@playwright/test');
     for (const width of widths) {
       const context = await browser.newContext({ viewport: { width, height: 900 } });
       const page = await context.newPage();
-      await page.goto('http://localhost:3100' + path, { waitUntil: 'domcontentloaded' });
+      await page.goto('http://localhost:3200' + path, { waitUntil: 'domcontentloaded' });
       await page.waitForTimeout(400);
       const m = await page.evaluate(() => {
         const box = (sel) => {

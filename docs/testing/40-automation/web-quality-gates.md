@@ -15,7 +15,7 @@
 
 该配置与开发服务器全栈 E2E 分离：
 
-- 不复用 3100 dev server；
+- 不复用 3200 dev server；
 - 不把 preview E2E 的错误构建当成生产构建；
 - 真实 Host 继续通过浏览器 DNS 映射；
 - 数据仍由 QA seed/cleanup 管理。

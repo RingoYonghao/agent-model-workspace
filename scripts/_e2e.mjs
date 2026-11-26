@@ -5,7 +5,7 @@ const browser = await chromium.launch({
 })
 const ctx = await browser.newContext({ viewport: { width: 400, height: 820 }, permissions: ['microphone'] })
 const page = await ctx.newPage()
-await page.goto('http://localhost:5173/h5/', { waitUntil: 'domcontentloaded', timeout: 60000 })
+await page.goto('http://localhost:3100/h5/', { waitUntil: 'domcontentloaded', timeout: 60000 })
 await page.waitForTimeout(7000)
 await page.locator('.tab-row .tab-item').first().click()
 await page.waitForTimeout(1500)

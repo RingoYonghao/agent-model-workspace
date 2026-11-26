@@ -6,7 +6,7 @@ const browser = await chromium.launch({
 })
 const ctx = await browser.newContext({ viewport: { width: 400, height: 820 }, permissions: ['microphone'] })
 const page = await ctx.newPage()
-await page.goto('http://localhost:5173/h5/', { waitUntil: 'domcontentloaded', timeout: 60000 })
+await page.goto('http://localhost:3100/h5/', { waitUntil: 'domcontentloaded', timeout: 60000 })
 await page.waitForTimeout(6000)
 const b64 = await page.evaluate(async () => {
   const stream = await navigator.mediaDevices.getUserMedia({ audio: true })

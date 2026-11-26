@@ -22,9 +22,9 @@
 | 工程/入口 | 默认端口 | 身份模式 | 是否读取 `portalIdentityMode` | 说明 |
 |---|---:|---|---|---|
 | `agent-mail-sender` | 38090 | 无用户身份 | 否 | Java 21 独立邮件发送器，仅监听本机，兼容旧 SMTP TLS |
-| `agent-hlw-web` | 3100 | `admin` / `member` | 是 | 同一个 PC 产物可按部署切换管理员或会员 |
+| `agent-hlw-web` | 3200 | `admin` / `member` | 是 | 同一个 PC 产物可按部署切换管理员或会员 |
 | `agent-sys-web` | 80 | 固定 `admin` | 否 | yudao 管理后台，始终调用管理员认证 |
-| `agent-miniapp` | H5 5173 | 固定 `member` | 否 | H5、App、微信小程序共用会员端代码 |
+| `agent-miniapp` | H5 3100 | 固定 `member` | 否 | H5、App、微信小程序共用会员端代码 |
 | `agent-ai-web` | 3000 | Agent 平台自己的控制台 | 否 | 使用 `agent-platform` 接口，不是会员 BFF |
 | `yudao-gateway` | 38080 | BFF/Token 网关 | 否 | 承载 `/admin-api`、`/app-api` 和 `/bff/auth` |
 | `system-server` | 38081 | 管理员、认证基础设施 | 否 | `system_users`、角色、菜单、邮箱/短信验证码 |
@@ -309,7 +309,7 @@ config.json.previewIdentityEnabled=true 不能覆盖构建期 false
 |---|---|---|---|
 | `server.host` | `true` | 监听所有网卡 | 便于局域网访问；不要等同于生产部署 |
 | `server.allowedHosts` | `true` | 允许动态 IP/机器名访问 Vite dev | 不进入生产 dist；禁止长期公开暴露 dev server |
-| `server.port` | `3100` | PC 门户开发端口 | 与 Cookie/BFF Origin 相关 |
+| `server.port` | `3200` | PC 门户开发端口 | 与 Cookie/BFF Origin 相关 |
 | `/admin-api.target` | `http://localhost:38080` | 管理员接口代理 | 网关未启动时登录无响应 |
 | `/app-api.target` | `http://localhost:38080` | 会员接口代理 | 会员登录同样依赖网关 |
 | `changeOrigin` | `false` | 保留浏览器 Host | 改成 `true` 会破坏 BFF 动态 Host 同源判断 |
@@ -549,7 +549,7 @@ H5 手工覆盖
 ```
 
 - 不修改 Windows hosts、`/etc/hosts` 或公司 DNS。
-- 浏览器地址必须是 `http://e2e-tenant-a.hlw.test:3100`，真实 Host 由浏览器发出。
+- 浏览器地址必须是 `http://e2e-tenant-a.hlw.test:3200`，真实 Host 由浏览器发出。
 - Vite 代理必须保持 `changeOrigin=false`。
 - Playwright Node `APIRequestContext` 不走浏览器 DNS 映射，不能作为真实 Host 验收证据。
 - 接口验证应使用页面内 `fetch`，由浏览器经过 Vite、Gateway、BFF 和后端。
@@ -1055,9 +1055,9 @@ https://<正式域名>/oauth/callback/<provider>
 
 | 用户访问的页面 | 先检查 |
 |---|---|
-| `http://host:3100` | hlw-web `portalIdentityMode` |
+| `http://host:3200` | hlw-web `portalIdentityMode` |
 | `http://host/sys/` | yudao 管理后台租户、管理员和 BFF |
-| `http://host:5173/h5/` | miniapp `memberTenantId`、apiBaseUrl、会员登录 |
+| `http://host:3100/h5/` | miniapp `memberTenantId`、apiBaseUrl、会员登录 |
 | `http://host:3000` | Agent Platform API 地址，不是 portalIdentityMode |
 
 ### 17.2 再确认网络链路
