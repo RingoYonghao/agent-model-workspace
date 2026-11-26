@@ -326,7 +326,7 @@ function Ensure-AgentWebEnvironment {
         & (Join-Path $workspaceRoot 'scripts\start.ps1') -Target backend -Service platform -SkipInstall -WaitSec 120
     } -Dependency:$AsDependency
     Invoke-Step 'services-agent-web' $repoRoot {
-        & (Join-Path $workspaceRoot 'scripts\start.ps1') -Target frontend -Service web -SkipInstall -WaitSec 120
+        & (Join-Path $workspaceRoot 'scripts\start.ps1') -Target frontend -Service ai-web -SkipInstall -WaitSec 120
     } -Dependency:$AsDependency
     $script:agentWebEnvironmentReady = $true
 }
@@ -598,7 +598,7 @@ function Invoke-NightlyGate {
             & (Join-Path $workspaceRoot 'scripts\start.ps1') -Target backend -Service platform -SkipInstall -WaitSec 120
         }
         Invoke-Step 'services-agent-web' $repoRoot {
-            & (Join-Path $workspaceRoot 'scripts\start.ps1') -Target frontend -Service web -SkipInstall -WaitSec 120
+            & (Join-Path $workspaceRoot 'scripts\start.ps1') -Target frontend -Service ai-web -SkipInstall -WaitSec 120
         }
     }
     Invoke-Step 'agent-web-e2e-real-llm' (Join-Path $repoRoot 'agent-ai-web') { npm run e2e }

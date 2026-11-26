@@ -15,3 +15,4 @@
 当前文件：
 
 - [defect-learning.md](defect-learning.md)
+- [2026-11-25-ai-single-turn-execution.md](2026-11-25-ai-single-turn-execution.md)：AI 单轮 7h52m 执行 25 个任务的复盘（命令成本、上下文压缩、分批对策）

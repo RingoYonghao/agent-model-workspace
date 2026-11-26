@@ -29,6 +29,7 @@ docs/
 
 | 路径 | 内容 | 备注 |
 |---|---|---|
+| `requirement/` | 早期需求草稿与配图 | **已迁移**：`01/requirements.md` 于 2026-11-24 移入 [design/60-billing/requirements.md](design/60-billing/requirements.md)，因为放在这里拿不到 `docs:check` 的元数据、链接与索引校验。目录内仅剩未被引用的 `01/01.md` 与 `01/assets/` 两张截图 |
 | `design-assets/` | 大六壬 / 奇门 / 六爻设计稿（html）与紫微排盘设计截图（png） | 被 `design/30-domains/` 的「代码证据」引用 |
 | `api/` | `daliuren.openapi.yaml` | 大六壬契约；mock server 用法见 `history/daliuren-integration.md` |
 | `samples/` | 八字导出样张（v24–v28 的 docx/pdf/png） | 见 `history/AI解读结果存储与文档导出-评审稿.md` |

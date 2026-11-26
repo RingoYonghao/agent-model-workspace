@@ -133,6 +133,7 @@ pwsh -NoProfile -File scripts/quality/test-feature.ps1 -Module bazi -FastTestsOn
 | [60-observability/production-verification.md](60-observability/production-verification.md) | 发布后验证、指标和告警 |
 | [70-evidence/evidence-policy.md](70-evidence/evidence-policy.md) | Trace、报告、截图和保留周期 |
 | [90-retros/defect-learning.md](90-retros/defect-learning.md) | 缺陷复盘和“一缺陷一回归” |
+| [90-retros/2026-11-25-ai-single-turn-execution.md](90-retros/2026-11-25-ai-single-turn-execution.md) | AI 单轮长时执行的复盘与分批对策 |
 | [99-traceability/requirement-test-map.md](99-traceability/requirement-test-map.md) | 需求 ID 到测试、代码和门禁的映射 |
 | [100-catalog/test-catalog-governance.md](100-catalog/test-catalog-governance.md) | 功能、动作、影响映射和自动选择规则 |
 

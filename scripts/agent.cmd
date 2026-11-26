@@ -32,8 +32,8 @@ rem      agent.cmd start system,gateway      several (comma separated)
 rem      agent.cmd start system gateway      several (space separated)
 rem      agent.cmd start 38081               by port
 rem
-rem      agent.cmd start frontend [web]      run a frontend dev server
-rem      agent.cmd build [web]               build a frontend (dist)
+rem      agent.cmd start frontend [ai-web]   run a frontend dev server
+rem      agent.cmd build [ai-web]            build a frontend (dist)
 rem      agent.cmd build all                 build every frontend entry
 rem
 rem      NOTE - frontend: services.conf may list several "frontend" rows, so
@@ -85,12 +85,10 @@ if not exist "%STATUS_CMD%" (
     exit /b 1
 )
 
-rem total entry count - tells an index (1..N) from a port (4-5 digits) apart
-set /a CONFCOUNT=0
-for /f "usebackq delims=" %%L in ("%CONF%") do (
-    set "L0=%%L"
-    if not "!L0!"=="" if not "!L0:~0,1!"=="#" set /a CONFCOUNT+=1
-)
+rem  NOTE: the entry count is NOT cached here. The menu is an endless loop and
+rem  services.conf can be edited while it is open (":do_status list" re-reads the
+rem  file every time), so a startup-time count drifts out of sync with the "#"
+rem  column the user is looking at. ":by_index" counts the file on every call.
 
 if "%~1"=="" goto menu
 goto verb
@@ -551,7 +549,11 @@ set "TFOUND="
 set "ISNUM=1"
 if "!TOK!"=="" set "ISNUM=0"
 for /f "delims=0123456789" %%X in ("!TOK!") do set "ISNUM=0"
-if "!ISNUM!"=="1" if !TOK! LEQ %CONFCOUNT% (
+rem  Any all-digit token is tried as a "#" first; ":by_index" counts the file
+rem  itself, so a stale cached total can never reject a valid number. Ports are
+rem  also all-digit and simply find no row at that position, then fall through
+rem  to ":by_key" below.
+if "!ISNUM!"=="1" (
     set "SCAN_KEY=!TOK!"
     call :by_index
 )
@@ -559,6 +561,12 @@ if not defined NFOUND call :by_key "!TOK!"
 
 rem unknown token: hand it to start.ps1 / stop.cmd, they report the mismatch
 if not defined NFOUND (
+    rem  A "#" that does not exist is the one mistake worth naming: without this
+    rem  the raw number is handed to start.ps1, which reports the baffling
+    rem  "nothing matched: Target=backend  Service=21" instead of "no such #".
+    if "!ISNUM!"=="1" if !TOK! GTR !CONFCOUNT! (
+        echo   [warn] nothing matches "!TOK!" - services.conf has !CONFCOUNT! entries
+    )
     set "RV=!RV!,!RAW!"
     exit /b 0
 )
@@ -578,6 +586,8 @@ exit /b 0
 
 :by_index
 rem  SCAN_KEY = 1-based position in services.conf  ->  NFOUND / TFOUND
+rem  Also refreshes CONFCOUNT (the total) on every call, so the number the user
+rem  typed is always judged against the file as it is right now.
 set /a SCAN_N=0
 for /f "usebackq tokens=1,2,3,4,5,6 delims=|" %%A in ("%CONF%") do (
     set "L1=%%A"
@@ -587,6 +597,7 @@ for /f "usebackq tokens=1,2,3,4,5,6 delims=|" %%A in ("%CONF%") do (
         if !SCAN_N! EQU %SCAN_KEY% set "TFOUND=%%B"
     )
 )
+set /a CONFCOUNT=SCAN_N
 exit /b 0
 
 :by_key
