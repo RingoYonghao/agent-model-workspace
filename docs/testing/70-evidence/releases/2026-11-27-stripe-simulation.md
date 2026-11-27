@@ -6,7 +6,8 @@
 > 代码证据：本文第 3 节列出的改动；存根与驱动在 `scripts/fake-stripe/`
 > 测试映射：T28 / T31 / T37 / T46 / T76（端到端）
 
-- 执行时间：第一轮 2026-11-27 10:40–11:30；第二轮（补齐三处上线缺口）12:00–12:20（本地时间）
+- 执行时间：第一轮 2026-11-27 10:40–11:30；第二轮（补齐三处上线缺口）12:00–12:20；
+  第三轮（T78 第 4 步：升终身退款的钱包扣回 + 两个运营入口真机验证）18:00–18:40（本地时间）
 - 环境：本机 dev（`agent.cmd start gateway system infra member pay miniapp trade`），
   PostgreSQL 17 的 `agent-sys` 库，Stripe 侧为本地存根 `127.0.0.1:12111`
 - 账号：`normal member`（`member_user.id=2`，租户 1）
@@ -21,7 +22,10 @@
 
 两轮联调共挖出 **7 个缺陷**（第 3 节），每一个都会让真实收款、退款或续费出错；
 第一轮留下的三处上线缺口——**自动续费无扣款链路、对账无人工触发、停住的退款无重放**——
-第二轮已全部补齐（第 4 节）。剩下的是产品口径与真实沙箱验证，不再是代码缺口。
+第二轮已全部补齐（第 4 节）。第三轮补上 design 10.6.3 的第 4 步
+（**升终身后退款，要把折算进钱包的那笔扣回**），并在真库上验了钱包 RPC 的扣减/幂等/余额不足
+三条边界与两个运营入口（第 6 节）。剩下的是产品口径（A6 区域判定、自动续费文案）与真实沙箱验证，
+不再是代码缺口。
 
 ## 2. 本次跑到的具体证据
 
@@ -216,11 +220,27 @@ type text`（也写进 `scripts/fake-stripe/seed.sql`，重复执行不报错）
 已执行：
 
 - **trade 模块全量** `mvn -pl yudao-module-trade/yudao-module-trade-server -am test`
-  → **721 条全绿**（含新增 `RefundReplayJobTest`、`RefundServiceTest` 三条重放用例、
+  → **725 条全绿**（含新增 `RefundReplayJobTest`、`RefundServiceTest` 三条重放用例、
   `AutoRenewServiceTest` 的开关/失败用例、`AdminReconcileControllerTest` 的 `/run` 用例、
-  `StripeChannelClientTest` 五条订阅用例）
+  `StripeChannelClientTest` 五条订阅用例；第三轮追加 `RefundServiceTest` 升终身退款 4 条与
+  `WalletRecordQueryServiceTest` 扣回文案 1 条）
 - **pay 模块全量** `mvn -pl yudao-module-pay/yudao-module-pay-server -am test`
-  → **209 条全绿**
+  → **209 条全绿**（35 条 skip 均为既有的微信/渠道联调类 `@Disabled`）
+- **第三轮（T78 第 4 步，2026-11-27 18:00 后）**：
+  - 真机 `POST /rpc-api/pay/wallet/reduce-balance`（pay 38086，`tenant-id: 1`）：
+    造钱包 600 → `bizType=5 UPDATE_BALANCE` 扣 200 → 400 → 再扣 200 → 200 → 扣 100 → 100 →
+    同 `(bizId,bizType)` 重放不再扣（流水只有一行）→ 余额不足的 500 回
+    `1007007001 钱包余额不足` 且不落流水 → `total_expense` 始终为 0。
+    验证用的钱包与流水行事后已删（`pay_wallet` / `pay_wallet_transaction` 复查为 0）
+  - 真库 DDL：`sql/postgresql/billing_20_order_lifetime_refund_20261127.sql` 已执行
+    （`trade_order.upgrade_from_period_end` / `wallet_credit_amount` 两列）
+  - 真机 `POST /admin-api/trade/reconcile/run?bizDate=2026-11-27`（trade 38091）→
+    `1060007003 渠道未接入，暂时无法对账`（当前实例未配 `STRIPE_SECRET_KEY`，
+    `StripeChannelClient` 条件不成立，与「没接渠道」同一状态）
+  - 真机 `POST /admin-api/trade/refund/{id}/retry`：处理中且渠道不可用 → 原样返回
+    `status=1 处理中`（不假装成功）；已成功的一笔 → 幂等返回 `status=2 成功` +
+    原 `re_test_fdd59145e52b10dd47`
+  - 临时插的一行管理员令牌（`system_oauth2_access_token`）验完已删
 - `node scripts/fake-stripe/drive.mjs` → **15 步全通过**（首轮 11 步 + 渠道订阅 / 开关 / 到期扣款 4 步）
 - 网关签名投递（错误签名 401 / 正确签名 200）
 - 第二轮修复（3.7）只动了 DDL 与本机列类型；之后仅改了一条启动日志文案与 pay 侧
@@ -230,9 +250,14 @@ type text`（也写进 `scripts/fake-stripe/seed.sql`，重复执行不报错）
 
 - `pnpm test:changed` / `pnpm test:pr` 未跑（本次只动 trade / pay 两个 Java 模块与本地脚本）
 - PC 门户、小程序界面未点（API 层验证）
-- `ReconcileJob` 的定时触发未等到 02:30；`/run` 端点由单测覆盖，未在真机点
-- `RefundReplayJob` 的定时触发未等 10 分钟，`retryProcessing` 只在单测里跑过
-  （本轮真机退款一次成功，没有产生卡住的记录可重放）
+- `ReconcileJob` 的定时触发未等到 02:30（`/run` 端点第三轮已在真机点过，但只验到
+  「渠道不可用」分支——无密钥实例上跑不出真实批次）
+- `RefundReplayJob` 的定时触发未等 10 分钟；`retryProcessing` 第三轮在真机点了两种形态
+  （处理中 + 无渠道结果、已成功幂等），**「渠道可用时真正重放成功」没验到**：库里那两笔
+  卡住的退款指向的是 3.7 期间没写成 `channel_order_no` 的支付单，重放只会回到「等渠道」
+- **「升终身 → 退款」整链未在真库上跑**：T78 第 4 步由单测（H2 + mock 的 `PayWalletApi`）
+  与真机 RPC 两段分别验证，中间那一步（`UpgradeService.creditWallet` 记
+  `wallet_credit_amount` 后 `RefundService.clawBackWalletCredit` 真的扣到）只在单测里走通
 - 真实 Stripe 沙箱未接（无账号，全程用存根）
 
 ## 7. 测试数据与环境改动
@@ -247,4 +272,9 @@ type text`（也写进 `scripts/fake-stripe/seed.sql`，重复执行不报错）
   订阅已软删以恢复「无生效订阅」的起跑状态
 - 第二轮有一张失败轮留下的支付单（`T20261127000010/11`，`pay_order.status=0`）：
   当时被 3.7 的列宽卡住，没有伪造成功，保留原样作为「列窄会留下什么」的样本
+- 第三轮造的钱包与流水（`pay_wallet` id `2126264661526573058` + 4 行
+  `pay_wallet_transaction`）**已删**，`user_id=2` 名下复查为 0 行；为调 admin 端点临时插入的
+  管理员令牌（`system_oauth2_access_token` id `9990000000000000001`）也已删
+- `trade_order` 两列 `upgrade_from_period_end` / `wallet_credit_amount`：**保留**（T78 第 4 步，
+  见 `sql/postgresql/billing_20_order_lifetime_refund_20261127.sql`）
 - 存根本地状态（会话/退款/价格/订阅）用 `POST /_reset` 清空
