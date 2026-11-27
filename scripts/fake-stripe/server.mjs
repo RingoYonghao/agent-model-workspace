@@ -35,6 +35,10 @@ const state = {
   sessions: new Map(),
   intents: new Map(),
   refunds: new Map(),
+  /** lookup_key → Price；订阅条目要的是 Price ID，与官方一致 */
+  prices: new Map(),
+  /** 渠道订阅：id → subscription（自动续费的扣款主体） */
+  subscriptions: new Map(),
   transactions: [],
   events: [],
   /** Idempotency-Key → sessionId，模拟 Stripe 的幂等重放 */
@@ -43,6 +47,16 @@ const state = {
 
 const rid = (prefix) => `${prefix}_test_${randomBytes(9).toString('hex')}`
 const now = () => Math.floor(Date.now() / 1000)
+
+/** epoch 秒 + N 个月（渠道周期推进用；不做日历对齐，联调只需要「往后推一期」） */
+function addMonths(epochSeconds, months) {
+  const date = new Date(epochSeconds * 1000)
+  const day = date.getUTCDate()
+  date.setUTCMonth(date.getUTCMonth() + months)
+  // 31 号加一个月会溢出到再下个月，按官方口径取当月最后一天
+  if (date.getUTCDate() < day) date.setUTCDate(0)
+  return Math.floor(date.getTime() / 1000)
+}
 
 // ---------- 表单解析：Stripe 用 `a=1&line_items[0][x]=2` 这种嵌套键 ----------
 
@@ -118,6 +132,9 @@ function toSession(flat) {
     metadata: nested(flat, 'metadata'),
     // PaymentIntent 将来会带哪些 metadata，官方要求显式写在 payment_intent_data 下
     pending_intent_metadata: nested(flat, 'payment_intent_data[metadata]'),
+    // `customer_creation=always` 才会建客户；订阅首单靠它把卡存到客户上（自动续费的前提）
+    customer: flat.customer_creation === 'always' ? rid('cus') : null,
+    setup_future_usage: flat['payment_intent_data[setup_future_usage]'] ?? null,
     amount_total: unitAmount * quantity,
     currency: String(flat['line_items[0][price_data][currency]'] ?? '').toLowerCase(),
     success_url: flat.success_url ?? null,
@@ -145,6 +162,7 @@ function settle(session) {
     payment_method_types: ['card'],
     // 关键：只带 payment_intent_data 下显式声明的那部分，Session 的 metadata 不复制
     metadata: session.pending_intent_metadata,
+    customer: session.customer ?? null,
     last_payment_error: null,
   }
   state.intents.set(intent.id, intent)
@@ -249,6 +267,8 @@ async function handle(req, res) {
       sessions: [...state.sessions.values()],
       intents: [...state.intents.values()],
       refunds: [...state.refunds.values()],
+      prices: [...state.prices.values()],
+      subscriptions: [...state.subscriptions.values()],
       transactions: state.transactions,
       events: state.events,
     })
@@ -258,6 +278,8 @@ async function handle(req, res) {
     state.sessions.clear()
     state.intents.clear()
     state.refunds.clear()
+    state.prices.clear()
+    state.subscriptions.clear()
     state.idempotency.clear()
     state.transactions.length = 0
     state.events.length = 0
@@ -279,6 +301,37 @@ async function handle(req, res) {
   if (path === '/_webhook' && req.method === 'POST') {
     const { type, object } = JSON.parse((await readBody(req)) || '{}')
     json(res, 200, await sendEvent(type, object))
+    return
+  }
+  /**
+   * 模拟「到期日到了」：把渠道订阅推进一个周期并投递 `invoice.paid`。
+   *
+   * 这是真实 Stripe 在 `trial_end` 当天会做的事（建发票 → 扣卡 → 发事件）。
+   * 存根不真的等一个月，由驱动脚本显式触发，用来验证我方的周期推进与额度发放。
+   */
+  if (path === '/_renew' && req.method === 'POST') {
+    const { subscriptionId } = JSON.parse((await readBody(req)) || '{}')
+    const sub = state.subscriptions.get(subscriptionId)
+    if (!sub) {
+      notFound(res, `No such subscription: ${subscriptionId}`)
+      return
+    }
+    const interval = sub.items.data[0]?.price?.recurring?.interval === 'year' ? 12 : 1
+    sub.current_period_start = sub.current_period_end
+    sub.current_period_end = addMonths(sub.current_period_end, interval)
+    sub.status = 'active'
+    const invoice = {
+      id: rid('in'),
+      object: 'invoice',
+      subscription: sub.id,
+      customer: sub.customer,
+      status: 'paid',
+      amount_paid: sub.items.data[0]?.price?.unit_amount ?? 0,
+      currency: sub.items.data[0]?.price?.currency ?? 'usd',
+      created: now(),
+    }
+    const webhook = await sendEvent('invoice.paid', invoice)
+    json(res, 200, { invoice, periodStart: sub.current_period_start, periodEnd: sub.current_period_end, webhook })
     return
   }
 
@@ -309,6 +362,95 @@ async function handle(req, res) {
   if (sessionMatch && req.method === 'GET') {
     const session = state.sessions.get(sessionMatch[1])
     session ? json(res, 200, session) : notFound(res, `No such checkout.session: ${sessionMatch[1]}`)
+    return
+  }
+
+  // —— 价格与订阅（自动续费）——
+  if (path === '/v1/prices' && req.method === 'GET') {
+    const key = url.searchParams.get('lookup_keys[]')
+    const data = key ? [...state.prices.values()].filter((price) => price.lookup_key === key) : []
+    json(res, 200, { object: 'list', data, has_more: false })
+    return
+  }
+  if (path === '/v1/prices' && req.method === 'POST') {
+    const flat = parseForm(await readBody(req))
+    const price = {
+      id: rid('price'),
+      object: 'price',
+      active: true,
+      currency: flat.currency ?? 'usd',
+      unit_amount: Number(flat.unit_amount ?? 0),
+      lookup_key: flat.lookup_key ?? null,
+      product: rid('prod'),
+      recurring: {
+        interval: flat['recurring[interval]'] ?? 'month',
+        interval_count: Number(flat['recurring[interval_count]'] ?? 1),
+      },
+    }
+    if (price.lookup_key) state.prices.set(price.lookup_key, price)
+    console.log(`[fake-stripe] 建价格 ${price.id} ${price.unit_amount} ${price.currency}/${price.recurring.interval}`)
+    json(res, 200, price)
+    return
+  }
+  if (path === '/v1/subscriptions' && req.method === 'POST') {
+    const flat = parseForm(await readBody(req))
+    const key = req.headers['idempotency-key']
+    if (key && state.idempotency.has(key)) {
+      json(res, 200, state.subscriptions.get(state.idempotency.get(key)))
+      return
+    }
+    const price = [...state.prices.values()].find((item) => item.id === flat['items[0][price]'])
+    const trialEnd = Number(flat.trial_end ?? 0)
+    const start = now()
+    const sub = {
+      id: rid('sub'),
+      object: 'subscription',
+      status: trialEnd > start ? 'trialing' : 'active',
+      customer: flat.customer ?? null,
+      items: { object: 'list', data: price ? [{ id: rid('si'), price }] : [] },
+      metadata: nested(flat, 'metadata'),
+      cancel_at_period_end: false,
+      // 官方：trial_end 之前 current_period_end 就是 trial_end
+      current_period_start: start,
+      current_period_end: trialEnd > start ? trialEnd : addMonths(start, 1),
+      created: start,
+    }
+    state.subscriptions.set(sub.id, sub)
+    if (key) state.idempotency.set(key, sub.id)
+    console.log(`[fake-stripe] 建渠道订阅 ${sub.id} customer=${sub.customer} 状态=${sub.status} 本轮结束=${sub.current_period_end}`)
+    json(res, 200, sub)
+    return
+  }
+  const subscriptionMatch = /^\/v1\/subscriptions\/([^/]+)$/.exec(path)
+  if (subscriptionMatch && req.method === 'GET') {
+    const sub = state.subscriptions.get(subscriptionMatch[1])
+    sub ? json(res, 200, sub) : notFound(res, `No such subscription: ${subscriptionMatch[1]}`)
+    return
+  }
+  if (subscriptionMatch && req.method === 'POST') {
+    const sub = state.subscriptions.get(subscriptionMatch[1])
+    if (!sub) {
+      notFound(res, `No such subscription: ${subscriptionMatch[1]}`)
+      return
+    }
+    const flat = parseForm(await readBody(req))
+    if (flat.cancel_at_period_end !== undefined) {
+      sub.cancel_at_period_end = flat.cancel_at_period_end === 'true'
+    }
+    console.log(`[fake-stripe] 更新订阅 ${sub.id} cancel_at_period_end=${sub.cancel_at_period_end}`)
+    json(res, 200, sub)
+    return
+  }
+  if (subscriptionMatch && req.method === 'DELETE') {
+    const sub = state.subscriptions.get(subscriptionMatch[1])
+    if (!sub) {
+      notFound(res, `No such subscription: ${subscriptionMatch[1]}`)
+      return
+    }
+    sub.status = 'canceled'
+    sub.canceled_at = now()
+    console.log(`[fake-stripe] 取消订阅 ${sub.id}`)
+    json(res, 200, sub)
     return
   }
 
@@ -373,13 +515,6 @@ async function handle(req, res) {
     const to = Number(url.searchParams.get('created[lt]') ?? Number.MAX_SAFE_INTEGER)
     const data = state.transactions.filter((txn) => txn.created >= from && txn.created < to)
     json(res, 200, { object: 'list', data, has_more: false })
-    return
-  }
-
-  const subscriptionMatch = /^\/v1\/subscriptions\/([^/]+)$/.exec(path)
-  if (subscriptionMatch && req.method === 'GET') {
-    // 本期 STACK 模式不建渠道订阅：存根如实地「查无此订阅」
-    notFound(res, `No such subscription: ${subscriptionMatch[1]}`)
     return
   }
 

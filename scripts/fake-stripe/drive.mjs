@@ -3,7 +3,8 @@
  * 计费主链路驱动（配合 server.mjs 的本地 Stripe 存根）
  *
  * 走的是真实网关 + 真实 trade/pay：登录 → 套餐 → 下单 → 发起支付 → 存根结账
- * → Webhook → 权益发放 → 余额/订阅核对 → 迟到支付自动退款 → 自动续费缺口核对。
+ * → Webhook → 权益发放 → 余额/订阅核对 → 迟到支付自动退款 → 自动续费（建渠道订阅、
+ * 开关同步、到期扣款推进周期）。
  * 每一步打印 HTTP 码与业务码，任一步失败立即退出并打印响应体。
  *
  *   node scripts/fake-stripe/drive.mjs
@@ -236,23 +237,70 @@ if (lateDetail && ['40', 'REFUNDED', '已退款'].includes(statusOf(lateDetail))
   fail('订单标了已退款，但存根侧没收到退款请求——钱没真退')
 }
 
-heading('自动续费（本期 STACK 模式应当没有扣款链路）')
-if (subscription) {
-  const toggled = await api(`/app-api/trade/subscription/${subscription.id ?? subscription.subscriptionId}/auto-renew`, {
-    method: 'POST',
-    token,
-    body: { enabled: false, idempotencyKey: `billing:autorenew:${Date.now().toString(16).slice(-8)}` },
-  })
-  log(`✓ 关闭自动续费 HTTP ${toggled.http} code=${toggled.code}：${JSON.stringify(toggled.data ?? toggled.msg).slice(0, 300)}`)
-  const after = await api('/app-api/trade/subscription/current', { token })
-  const afterData = after.data ?? {}
-  log(`✓ 当前订阅：channel_code=${afterData.channelCode ?? '-'} channel_subscription_id=${afterData.channelSubscriptionId ?? 'null'} auto_renew=${afterData.autoRenew}`)
-  if (!afterData.channelSubscriptionId) {
-    log('  ！渠道订阅号为空：渠道侧没有可续费的订阅，自动续费只改了站内字段（已知缺口）')
-  }
+heading('自动续费：渠道订阅已建（下一期会真的扣款）')
+const stateAfterPay = await (await fetch(`${STRIPE}/_state`)).json()
+const channelSub = stateAfterPay.subscriptions[0]
+if (!channelSub) {
+  fail('支付成功后没有渠道订阅——界面上写着「下次 X 日扣款」，但那天什么都不会发生',
+    stateAfterPay.subscriptions)
+} else {
+  log(`✓ 渠道订阅 ${channelSub.id}：customer=${channelSub.customer} status=${channelSub.status} 本轮结束=${new Date(channelSub.current_period_end * 1000).toISOString()}`)
+  if (!channelSub.customer) fail('渠道订阅没有客户号——首单没有把卡存下来，到期扣不了款')
 }
-const subLookup = await fetch(`${STRIPE}/v1/subscriptions/sub_fake_probe`)
-log(`✓ 渠道侧订阅回查 HTTP ${subLookup.status}（无渠道订阅 = 本期设计如此）`)
+
+heading('关闭自动续费：渠道与本库一起停（AC-F4）')
+const autoRenewPath = `/app-api/trade/subscription/${subscription?.id ?? subscription?.subscriptionId}/auto-renew`
+const toggled = await api(autoRenewPath, {
+  method: 'POST',
+  token,
+  body: { enabled: false, idempotencyKey: `billing:autorenew:${Date.now().toString(16).slice(-8)}` },
+})
+log(`✓ 关闭自动续费 HTTP ${toggled.http} code=${toggled.code}：${JSON.stringify(toggled.data ?? toggled.msg).slice(0, 300)}`)
+const afterOff = expectOk('当前订阅', await api('/app-api/trade/subscription/current', { token }))
+const offState = await (await fetch(`${STRIPE}/_state`)).json()
+log(`✓ 我方 auto_renew=${afterOff.autoRenew} / 渠道 cancel_at_period_end=${offState.subscriptions[0]?.cancel_at_period_end}`)
+if (afterOff.autoRenew !== false) fail('我方 auto_renew 没关')
+if (channelSub && !offState.subscriptions[0]?.cancel_at_period_end) {
+  fail('关闭后渠道侧仍会按期扣款——「会员看到已关闭、渠道照样扣款」')
+}
+
+heading('重新打开自动续费：渠道恢复扣款')
+const reopened = await api(autoRenewPath, {
+  method: 'POST',
+  token,
+  body: { enabled: true, idempotencyKey: `billing:autorenew:${Date.now().toString(16).slice(-8)}` },
+})
+const onState = await (await fetch(`${STRIPE}/_state`)).json()
+log(`✓ 重新打开 HTTP ${reopened.http} code=${reopened.code} / 渠道 cancel_at_period_end=${onState.subscriptions[0]?.cancel_at_period_end}`)
+if (channelSub && onState.subscriptions[0]?.cancel_at_period_end !== false) {
+  fail('重新打开后渠道侧仍是「到期停止」，不会续费')
+}
+
+heading('到期扣款：invoice.paid → 周期推进 + 新周期额度')
+if (channelSub) {
+  const beforeEnd = afterOff.currentPeriodEnd
+  const renewed = await (await fetch(`${STRIPE}/_renew`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ subscriptionId: channelSub.id }),
+  })).json()
+  log(`✓ 存根推进一期：${new Date(renewed.periodStart * 1000).toISOString()} → ${new Date(renewed.periodEnd * 1000).toISOString()}`)
+  log(`✓ invoice.paid Webhook HTTP ${renewed.webhook.httpStatus}：${renewed.webhook.body}`)
+  let renewedSub
+  for (let i = 0; i < 15; i += 1) {
+    renewedSub = expectOk('当前订阅', await api('/app-api/trade/subscription/current', { token }))
+    if (new Date(renewedSub.currentPeriodEnd).getTime() === renewed.periodEnd * 1000) break
+    await sleep(2000)
+  }
+  log(`✓ 我方到期日 ${renewedSub?.currentPeriodEnd}（原 ${beforeEnd}）`)
+  if (new Date(renewedSub?.currentPeriodEnd ?? 0).getTime() !== renewed.periodEnd * 1000) {
+    fail('渠道扣款成功但我方周期没推进——`invoice.paid` 的落点没生效',
+      { our: renewedSub?.currentPeriodEnd, channel: renewed.periodEnd * 1000 })
+  }
+  if (renewedSub?.autoRenew !== true) fail('续费后自动续费开关被改掉了')
+} else {
+  log('  ！没有渠道订阅，跳过到期扣款验证')
+}
 
 heading('结果')
 if (failures.length > 0) {

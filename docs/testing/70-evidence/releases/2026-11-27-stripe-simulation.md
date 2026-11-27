@@ -6,7 +6,7 @@
 > 代码证据：本文第 3 节列出的改动；存根与驱动在 `scripts/fake-stripe/`
 > 测试映射：T28 / T31 / T37 / T46 / T76（端到端）
 
-- 执行时间：2026-11-27 10:40–11:30（本地时间）
+- 执行时间：第一轮 2026-11-27 10:40–11:30；第二轮（补齐三处上线缺口）12:00–12:20（本地时间）
 - 环境：本机 dev（`agent.cmd start gateway system infra member pay miniapp trade`），
   PostgreSQL 17 的 `agent-sys` 库，Stripe 侧为本地存根 `127.0.0.1:12111`
 - 账号：`normal member`（`member_user.id=2`，租户 1）
@@ -14,15 +14,18 @@
 
 ## 1. 结论
 
-**主链路跑通了**：登录 → 套餐 → 下单 → 建支付单 → 建结账会话 → 存根收银台付款 →
-Webhook（网关 → pay 验签 → trade 分发）→ 订单已支付 → 权益/额度到账 → 重复投递不重发 →
-同档位重复下单被拒 → 关单后迟到支付自动原路退款 → 关闭自动续费。
+**主链路跑通了，而且真的会扣钱、会退钱、会自己续费**：登录 → 套餐 → 下单 → 建支付单 →
+建结账会话 → 存根收银台付款 → Webhook（网关 → pay 验签 → trade 分发）→ 订单已支付 →
+权益/额度到账 → 重复投递不重发 → 同档位重复下单被拒 → 关单后迟到支付自动原路退款 →
+渠道侧建订阅 → 关闭/打开自动续费双向同步 → 到期扣款推进周期并补发新周期额度。
 
-**但这不是「填个 Stripe 账号就能上线」**：本次联调在链路里挖出 6 个缺陷，
-其中 3 个会让真实收款直接失败或钱财不一致（见第 3 节）。同时确认了两处**设计缺口**
-（自动续费无扣款链路、对账无人工触发），它们不是 bug，是**上线前必须定的产品口径**（第 4 节）。
+两轮联调共挖出 **7 个缺陷**（第 3 节），每一个都会让真实收款、退款或续费出错；
+第一轮留下的三处上线缺口——**自动续费无扣款链路、对账无人工触发、停住的退款无重放**——
+第二轮已全部补齐（第 4 节）。剩下的是产品口径与真实沙箱验证，不再是代码缺口。
 
 ## 2. 本次跑到的具体证据
+
+### 2.1 第一轮（10:40–11:30）
 
 存根累计 7 个结账会话、7 个 PaymentIntent、2 笔退款。最终一轮（11:27–11:29）：
 
@@ -39,13 +42,34 @@ Webhook（网关 → pay 验签 → trade 分发）→ 订单已支付 → 权�
 | 幂等 | 同一事件二次投递 200，订单与余额都不变 |
 | 同档位重复下单 | `1060003001 当前已是该套餐` |
 | 迟到支付 | `T20261127000009` 先关单后付款 → 订单 40「已退款」，存根侧收到 `POST /v1/refunds` |
-| 自动续费 | 关闭成功（`autoRenew=false`，`nextCharge=null`）；渠道侧无订阅（见 4.1） |
+| 自动续费 | 关闭成功（`autoRenew=false`，`nextCharge=null`）；渠道侧无订阅——第一轮就是这样，第二轮已补（见 4.1） |
 
 另做了一次**走网关的签名投递**（生产就是这么进来的）：
 `POST http://127.0.0.1:38080/admin-api/pay/notify/stripe` + 正确 `Stripe-Signature` → 200。
 错误签名 → 401 `invalid signature`。说明 `/admin-api/pay/**` 的网关路由与免登录放行是通的。
 
-## 3. 修掉的 6 个缺陷
+### 2.2 第二轮（12:00–12:20，补齐三处上线缺口后）
+
+存根累计 2 个结账会话、2 个 PaymentIntent、1 笔退款、1 个渠道订阅、1 个价格。
+驱动 15 步全绿，关键事实：
+
+| 环节 | 事实 |
+|---|---|
+| 下单 + 支付 | `T20261127000012` → status 10，`pay_order` `P202611271209301` 写入 `channel_order_no=cs_test_ad93b1d041a33947e9`、`channel_user_id=cus_test_937dfedbe8b0e84c0b` |
+| 权益 | `availablePoints=1500`，`periodQuota` 到账 |
+| 会员中心 / 当前订阅 | 200，`plan.status=2 生效中`，`nextCharge.autoRenew=true` |
+| 幂等 | 同一事件二次投递 200，订单仍 10，不重复发权益 |
+| 同档位重复下单 | `1060003001 当前已是该套餐` |
+| 迟到支付退款 | `T20261127000013` 先关单后付款 → status 40「已退款」，存根收到 `POST /v1/refunds`，`trade_refund.status=2`、`pay_refund_id=re_test_…` |
+| 渠道订阅（新） | `sub_test_7d698d3951d47aef2b`，`customer=cus_test_937dfedbe8b0e84c0b`、`status=trialing`、本轮结束 2026-12-27 |
+| 关闭自动续费（新） | 我方 `auto_renew=0`，渠道 `cancel_at_period_end=true`；返回 `channelSynced=true` |
+| 打开自动续费（新） | 我方 `auto_renew=1`，渠道 `cancel_at_period_end=false` |
+| 到期扣款（新） | 存根 `_renew` 推进一期并投 `invoice.paid` → 我方 `current_period_end` 2026-12-27 → 2027-01-27，`member_point_grant` 新增一条 2026-12-27~2027-01-27 的 300 点 |
+
+> 联调时先有一轮失败（订单 `T20261127000010/11` 卡在支付中、存根无退款无订阅）：
+> 根因是 3.7 的列宽，不是渠道配置。修完重跑即上表。
+
+## 3. 修掉的 7 个缺陷
 
 ### 3.1 `client_reference_id` 带的是支付扩展单号，PaymentIntent 上没有订单号
 
@@ -113,24 +137,59 @@ set default ''`（也写进 `scripts/fake-stripe/seed.sql`）。这条不是 Jav
 > 未覆盖的同类路径：新购**不同**档位（例如月度生效中再买年度）同样会造出第二条并行订阅。
 > 设计上换档应走 `#12` 升级 / `#11` 降级，这条没做拦截——见 4.4。
 
-## 4. 上线前必须定的口径 / 已知缺口
+### 3.7 `channel_notify_data` 只有 1024 字符，Stripe 报文一长就整单同步失败
 
-### 4.1 自动续费没有扣款链路（STACK 模式的设计取舍）
+`pay_order_extension` / `pay_refund` / `pay_transfer` 的 `channel_notify_data` 在
+`sql/postgresql/` 里是 `varchar(1024)`，而 `PayOrderRespDTO` 的 `rawData` 字段会把**整个
+渠道对象**再序列化一遍塞进去：一个带 `customer` / `setup_future_usage` / 跳转 URL 的
+Stripe Checkout Session 就有 1.5~3KB。实测：`updateOrderSuccess` 抛
+`DataIntegrityViolationException: 值太长了(1024)`，`syncPayOrder` 只打一条 WARN 就继续，
+于是 **pay 单停在「支付中」、`channel_order_no` / `channel_user_id` 全空**。下游的三张脸：
+订单一直不成功、退款卡在「处理中」、自动续费拿不到客户号所以根本不建渠道订阅。
 
-订阅行 `channel_subscription_id` 恒为空，不建渠道订阅；`nextCharge.autoRenew=true`
-只是展示。**到期不会真的扣款**，也收不到 `invoice.paid`。上线前必须明确：
-要么产品上说清「本期只做站内续费」，要么补渠道订阅（会牵动取消、改档、退款三处）。
+改：DDL 三列都改成 `text`；本机库同步 `alter table … alter column channel_notify_data
+type text`（也写进 `scripts/fake-stripe/seed.sql`，重复执行不报错）。这同样是**库结构缺陷**，
+不是 Java 逻辑——用旧 DDL 建出来的库在真实 Stripe 下必然踩到（真实报文比存根更长）。
 
-### 4.2 对账没有人工触发入口
+## 4. 三处上线缺口（第二轮已补齐）
 
-`ReconcileJob` 只有 `@Scheduled(cron = "0 30 2 * * ?")`，没有 admin 触发端点。
-联调/事故时要等到次日凌晨，或手工改 cron。建议加一个 `POST /admin-api/trade/reconcile/{date}`。
+### 4.1 自动续费扣款：改为渠道托管订阅
 
-### 4.3 停住的退款没有重放工具
+第一轮的事实：订阅行 `channel_subscription_id` 恒为空，`nextCharge.autoRenew=true` 只是展示，
+到期什么都不发生。第二轮改成**渠道侧有真订阅**：
 
-`RefundResult.status=1`（`channel_order_not_ready`）的记录只能等补偿任务。本次在修复 3.2/3.3
-之前产生的 `T20261127000005` 就是这种状态（`trade_refund.status=1`），修好后**没有工具
-把它推成已退款**，只能重新发起或人工退款。
+- **首单存卡**：新购订阅类 SKU 时，trade 给支付单加 `channelExtras.setup_future_usage=off_session`
+  （`PayServiceImpl#saveCardExtras`），`StripePayClient#doUnifiedOrder` 据此补
+  `customer_creation=always` + `payment_intent_data[setup_future_usage]`；回调里
+  `session.customer` 落 `pay_order.channel_user_id`。
+- **建订阅**：发权益成功后 `PaymentGrantService#createChannelSubscription` 用
+  `customer` + Price + `trial_end=我方 current_period_end` 建 `POST /v1/subscriptions`
+  （`chargeImmediately=false`，幂等键 `sub_{订阅id}`），结果写
+  `trade_subscription.channel_subscription_id`。拿不到客户号 / 渠道报错 → `auto_renew=0` 并打 WARN，
+  界面不会承诺一个不会发生的扣款。
+- **价格复用**：`POST /v1/prices` 按 `lookup_key=billing-{hash(套餐)}-{币种}-{金额}-{单位}` 建，
+  先 `GET /v1/prices?lookup_keys[]=…` 查再建，避免每次续费堆价格对象。
+- **开关**：`changeAutoRenew` 先调渠道 `cancel_at_period_end=true/false`，成功后才改库；
+  渠道失败回 `SUBSCRIPTION_CHANNEL_CHANGE_FAILED`，库不动。响应里 `channelSynced=true`。
+- **退款终止**：`terminate()` 对渠道托管的订阅调 `DELETE /v1/subscriptions/{id}`，失败只打 ERROR
+  （钱已经退了，不能因为停订阅失败回滚）。
+- **到期**：`invoice.paid` → `querySubscription` → `applyChannelStatus` +
+  `SubscriptionRenewalService#renewByChannel` 推进周期，按 `uk_point_grant_period` 补发新周期额度。
+
+### 4.2 对账人工触发：`POST /admin-api/trade/reconcile/run`
+
+`AdminReconcileController` 新增 `POST /trade/reconcile/run`（`AdminReconcileRunRespVO`：
+批次号 / 渠道单据数 / 差异数 / 耗时），跑的是 `ReconcileJob` 同一个执行体；渠道查询不可用时回
+`RECONCILE_CHANNEL_UNAVAILABLE`（不抛 500）。线上排障不用等到 02:30。
+
+### 4.3 停住的退款重放：`POST /admin-api/trade/refund/{id}/retry` + 定时补跑
+
+- `RefundService#retryProcessing(id)`：只接受 `status=1 PROCESSING` 的退款，重走渠道退款
+  （`StripeChannelClient#refund` 按 `pay_order.channel_order_no` 找会话），拿到终态才推进状态；
+  渠道仍无会话号就原样停在处理中，不伪造成功。
+- `POST /trade/refund/{id}/retry`：管理端手工重放，返回最新退款单。
+- `RefundReplayJob`（`0 */10 * * * ?`）：每 10 分钟扫「处理中且 `update_time` 早于 10 分钟前」的退款，
+  逐条重放；单条失败只 WARN、不影响其它。`TenantUtils.executeIgnore` 跨租户扫。
 
 ### 4.4 其他观察
 
@@ -144,31 +203,36 @@ set default ''`（也写进 `scripts/fake-stripe/seed.sql`）。这条不是 Jav
 
 | # | 事项 | 说明 |
 |---|---|---|
-| 1 | `STRIPE_SECRET_KEY` / `STRIPE_WEBHOOK_SECRET` / `STRIPE_PUBLISHABLE_KEY` | 只放环境变量；`StripePayClientConfig` 的字段都是 `@JsonIgnore`，库里不存密钥 |
-| 2 | 不设 `STRIPE_API_BASE_URL` | 留空走官方 `https://api.stripe.com`（本次加这个变量只为离线联调） |
+| 1 | 三个密钥/公钥：配在 `billing.stripe.*`（yaml）| `application-local.yaml` 里是 `secret-key: ${STRIPE_SECRET_KEY:}` 这类占位：**可以直接把值写在这三行上**，也可以留占位走同名环境变量。pay 由 `StripePayProperties` 绑定、`PayClientFactoryImpl` 读；trade 由 `@Value("${billing.stripe.*}")` 读。库里（`pay_channel.config`）始终不存密钥——`StripePayClientConfig` 字段全是 `@JsonIgnore` |
+| 2 | `billing.stripe.api-base-url` | 默认 `https://api.stripe.com`；本地联调写 `STRIPE_API_BASE_URL=http://127.0.0.1:12111`。**默认值必须留在 yaml**：`@Value` 的默认值在「属性存在但为空」时不生效，空串会拼出相对路径 |
 | 3 | `pay_channel` 一行 `code=stripe`、`config={"@class":…StripePayClientConfig}` | 见 `scripts/fake-stripe/seed.sql` |
 | 4 | Webhook 公网地址 | Stripe 后台填 `https://<域名>/admin-api/pay/notify/stripe`；本地已验证网关路由与免登录放行是通的 |
 | 5 | `billing.enabled=true` | KYB 通过前保持 `false`（AC-K1）。本次联调临时打开，结束后已恢复 |
-| 6 | 打开前核对 DDL | 至少确认 3.5 那条 `pay_order.body` 默认值在目标库存在 |
-| 7 | 产品口径 | 4.1（自动续费）与 4.2（对账触发）先定，再对用户承诺 |
+| 6 | 打开前核对 DDL | ① `pay_order.body` 默认值（3.5）；② 三张表的 `channel_notify_data` 必须是 `text`（3.7）——旧库用 `alter table … type text` 放宽 |
+| 7 | 产品口径 | 自动续费「到期从卡里扣款」的文案、失败重试与通知策略、退款终止订阅的对外说法——这些是产品决定，代码已就绪 |
 
 ## 6. 验证记录
 
 已执行：
 
-- `mvn -pl yudao-module-trade/yudao-module-trade-server -am test -Dtest=OrderServiceTest,OrderPayStateTest,S3OrderPayAcceptanceTest,S3GrantLatencyAcceptanceTest,PayServiceImplTest`
-  → **76 条全绿**（OrderPayStateTest 9 / OrderServiceTest 35 / PayServiceImplTest 15 /
-  S3GrantLatencyAcceptanceTest 2 / S3OrderPayAcceptanceTest 15）
-- `mvn -pl yudao-module-pay/yudao-module-pay-server -am test -Dtest=StripePayClientTest,PayStripeNotifyControllerTest`
-  → **19 条全绿**（StripePayClientTest 11 / PayStripeNotifyControllerTest 8）
-- `node scripts/fake-stripe/drive.mjs` → 11 步全通过（无失败项）
+- **trade 模块全量** `mvn -pl yudao-module-trade/yudao-module-trade-server -am test`
+  → **721 条全绿**（含新增 `RefundReplayJobTest`、`RefundServiceTest` 三条重放用例、
+  `AutoRenewServiceTest` 的开关/失败用例、`AdminReconcileControllerTest` 的 `/run` 用例、
+  `StripeChannelClientTest` 五条订阅用例）
+- **pay 模块全量** `mvn -pl yudao-module-pay/yudao-module-pay-server -am test`
+  → **209 条全绿**
+- `node scripts/fake-stripe/drive.mjs` → **15 步全通过**（首轮 11 步 + 渠道订阅 / 开关 / 到期扣款 4 步）
 - 网关签名投递（错误签名 401 / 正确签名 200）
+- 第二轮修复（3.7）只动了 DDL 与本机列类型；之后仅改了一条启动日志文案与 pay 侧
+  `billing.stripe.api-base-url` 的默认值，没碰逻辑，因此沿用上一条全量结果
 
 未执行（不写"应该没问题"）：
 
 - `pnpm test:changed` / `pnpm test:pr` 未跑（本次只动 trade / pay 两个 Java 模块与本地脚本）
 - PC 门户、小程序界面未点（API 层验证）
-- `ReconcileJob` 未跑（要等 02:30，无触发端点）
+- `ReconcileJob` 的定时触发未等到 02:30；`/run` 端点由单测覆盖，未在真机点
+- `RefundReplayJob` 的定时触发未等 10 分钟，`retryProcessing` 只在单测里跑过
+  （本轮真机退款一次成功，没有产生卡住的记录可重放）
 - 真实 Stripe 沙箱未接（无账号，全程用存根）
 
 ## 7. 测试数据与环境改动
@@ -177,5 +241,10 @@ set default ''`（也写进 `scripts/fake-stripe/seed.sql`）。这条不是 Jav
   重新插入用 `scripts/fake-stripe/seed.sql`
 - `infra_config.billing.enabled`：临时 `true`，联调结束已恢复 `false`
 - `pay_order.body` 默认值：**保留**（缺陷修复，见 3.5；DDL 源文件同改）
+- `pay_order_extension` / `pay_refund` / `pay_transfer` 的 `channel_notify_data`
+  类型放宽为 `text`：**保留**（缺陷修复，见 3.7；DDL 源文件同改）
 - `normal member`（id=2）名下 2026-11-27 的实测订单 / 订阅 / 权益：保留，
   订阅已软删以恢复「无生效订阅」的起跑状态
+- 第二轮有一张失败轮留下的支付单（`T20261127000010/11`，`pay_order.status=0`）：
+  当时被 3.7 的列宽卡住，没有伪造成功，保留原样作为「列窄会留下什么」的样本
+- 存根本地状态（会话/退款/价格/订阅）用 `POST /_reset` 清空
