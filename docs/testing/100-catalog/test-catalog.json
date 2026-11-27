@@ -9,6 +9,22 @@
       "tables": ["trade_sku", "trade_price"],
       "playwrightTags": ["@feature:billing.plans"],
       "fastTests": ["agent-hlw-web/apps/pc/src/modules/plans/ui/labels.spec.ts"],
+      "backendTests": [
+        {
+          "name": "trade-plan-query",
+          "workingDirectory": "agent-cloud-mini",
+          "arguments": [
+            "-o",
+            "-B",
+            "-pl",
+            "yudao-module-trade/yudao-module-trade-server",
+            "-am",
+            "-Dtest=S2PlanAcceptanceTest,PlanQueryServiceTest,EntitlementSpecServiceTest,TradePlanMapperTest",
+            "-Dsurefire.failIfNoSpecifiedTests=false",
+            "test"
+          ]
+        }
+      ],
       "tests": [
         "agent-hlw-web/apps/pc/src/modules/plans/ui/labels.spec.ts",
         "agent-hlw-web/apps/pc/e2e/plans-page.spec.ts"
@@ -30,6 +46,22 @@
         "agent-hlw-web/apps/pc/src/modules/checkout/ui/purchase-return.spec.ts",
         "agent-hlw-web/apps/pc/e2e/checkout-consent.spec.ts",
         "agent-hlw-web/apps/pc/e2e/checkout-result.spec.ts"
+      ],
+      "backendTests": [
+        {
+          "name": "trade-order-pay",
+          "workingDirectory": "agent-cloud-mini",
+          "arguments": [
+            "-o",
+            "-B",
+            "-pl",
+            "yudao-module-trade/yudao-module-trade-server",
+            "-am",
+            "-Dtest=S3OrderPayAcceptanceTest,S3GrantLatencyAcceptanceTest,OrderServiceTest,QuoteServiceTest,PayServiceImplTest,OrderPayStateTest,OrderExpireJobTest,CurrencyScaleTest,StripeChannelClientTest",
+            "-Dsurefire.failIfNoSpecifiedTests=false",
+            "test"
+          ]
+        }
       ]
     },
     "billing.membership": {
@@ -45,6 +77,22 @@
         "agent-hlw-web/apps/pc/e2e/membership-page.spec.ts",
         "agent-hlw-web/apps/pc/e2e/membership-login-resume.spec.ts",
         "agent-hlw-web/apps/pc/e2e/wallet-records.spec.ts"
+      ],
+      "backendTests": [
+        {
+          "name": "trade-subscription-overview",
+          "workingDirectory": "agent-cloud-mini",
+          "arguments": [
+            "-o",
+            "-B",
+            "-pl",
+            "yudao-module-trade/yudao-module-trade-server",
+            "-am",
+            "-Dtest=S5SubscriptionAcceptanceTest,SubscriptionAppServiceTest,SubscriptionStatusMapperTest,AutoRenewServiceTest,UpgradeServiceTest,DowngradeServiceTest,SubscriptionRenewServiceTest,SubscriptionRenewalServiceTest,OverviewServiceTest,WalletRecordQueryServiceTest,AppSubscriptionControllerTest,AppOverviewControllerTest",
+            "-Dsurefire.failIfNoSpecifiedTests=false",
+            "test"
+          ]
+        }
       ]
     },
     "billing.orders": {
@@ -58,16 +106,48 @@
       "tests": [
         "agent-hlw-web/apps/pc/src/modules/orders/ui/labels.spec.ts",
         "agent-hlw-web/apps/pc/e2e/orders-page.spec.ts"
+      ],
+      "backendTests": [
+        {
+          "name": "trade-order-detail-appeal",
+          "workingDirectory": "agent-cloud-mini",
+          "arguments": [
+            "-o",
+            "-B",
+            "-pl",
+            "yudao-module-trade/yudao-module-trade-server",
+            "-am",
+            "-Dtest=AppOrderControllerTest,TradeOrderMapperTest,AppAppealControllerTest,AppealServiceTest,S6RefundAppealAcceptanceTest,RefundServiceTest",
+            "-Dsurefire.failIfNoSpecifiedTests=false",
+            "test"
+          ]
+        }
       ]
     },
     "billing.points": {
       "description": "积分页：余额三数、两类有效期标注、免费档周期额度显示",
       "criticality": "P1",
       "routes": ["/points"],
-      "apis": ["/app-api/trade/balance"],
+      "apis": ["/app-api/trade/balance", "/app-api/trade/entitlement/spec"],
       "tables": ["member_point_record"],
       "playwrightTags": ["@feature:billing.points"],
       "fastTests": ["agent-hlw-web/apps/pc/src/modules/points/ui/labels.spec.ts"],
+      "backendTests": [
+        {
+          "name": "trade-points-quota",
+          "workingDirectory": "agent-cloud-mini",
+          "arguments": [
+            "-o",
+            "-B",
+            "-pl",
+            "yudao-module-trade/yudao-module-trade-server",
+            "-am",
+            "-Dtest=S4PointsQuotaAcceptanceTest,BillingGateServiceTest,BillingLedgerServiceTest,BillingLedgerWriteEntryTest,MemberQuotaDailyMapperTest,MemberPointGrantMapperTest,PointRecordQueryServiceTest,AppBalanceControllerTest,AppPointRecordControllerTest,TradeEntitlementApiImplTest",
+            "-Dsurefire.failIfNoSpecifiedTests=false",
+            "test"
+          ]
+        }
+      ],
       "tests": [
         "agent-hlw-web/apps/pc/src/modules/points/ui/labels.spec.ts",
         "agent-hlw-web/apps/pc/e2e/points-page.spec.ts"

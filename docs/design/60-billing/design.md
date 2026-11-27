@@ -335,7 +335,7 @@ AC-C5 末条要求「中断时的扣减规则在权益说明中写明」。本�
 | AC-B3 积分来源必须可区分 | 已覆盖 | S | 扩展 `MemberPointBizTypeEnum`：新增 `PLAN_GRANT`(31) / `PACK_PURCHASE`(32) / `OPS_GRANT`(33) 及对应冲正类型；`title` 由枚举生成 |
 | AC-B4 两类积分的有效期规则 | 已覆盖 | S | 批次表 `member_point_grant.expire_time`：周期发放填周期结束时间，购买/补发为 `NULL`；扣减按批次到期时间升序先进先出 |
 | AC-B5 积分明细只读 | 已覆盖 | S+C | 无写接口暴露给会员端；明细页无编辑控件；运营侧只有「补发」这一个新增动作 |
-| AC-B6 余额不足就地给差额与出口 | 已覆盖 | S+C | `BillingGateService` 返回 `required` / `available` / `shortfall`；前端按 `reasonCode` 选两个出口按钮 |
+| AC-B6 余额不足就地给差额与出口 | 已覆盖 | S+C | **差额由服务端编进 `errorMessage`**：`BillingGateService.blocked` 算出 `required` / `available`，`TradeEntitlementApiImpl.blockedMessage()` 编成「本次需要 X 积分，你还差 Y 积分」（**没有 `shortfall` 字段**——它只在这句话里存在，`required - available` 在服务端算一次）。前端 `billing/quota-shortfall.ts` 按 `code=1_060_004_001` 接管，`billing/quota-shortfall.vue` 挂在 `App.vue` 上渲染差额 + 两个出口（购买积分包 / 升级套餐，分别带 `focus=point_pack` / `focus=upgrade` 落到 `/plans` 的不同卡片）。**第三条「关闭后输入与上下文不丢」**由 `ai/gate-recovery.ts` 实现：撤掉本轮空占位、把刚发的输入放回输入框、更早的对话原样保留。五个术数页共用同一份（同一处改五遍曾出过缺陷） |
 | AC-B7 冻结积分单列展示 | 已覆盖 | S+C | 批次状态 `FROZEN`；余额接口返回 `frozenPoints`；明细标状态与关联订单 |
 
 ### 4.4 C 组：额度与扣减（9 条）
@@ -343,9 +343,9 @@ AC-C5 末条要求「中断时的扣减规则在权益说明中写明」。本�
 | 验收 | 覆盖状态 | 落点 | 实现要点 |
 |---|---|---|---|
 | AC-C1 免费额度按自然日重置 | 已覆盖 | S | 免费档额度按 `date_key`（UTC 日）在 `member_quota_daily` 记一行，读时若 `date_key != 今日` 视为已重置，不跑定时任务 |
-| AC-C2 每个动作的计量口径固定且公开 | 已覆盖 | S+C | `trade_entitlement_template` 存每个动作的消耗值；`GET /entitlement/spec` 公开该表；扣减代码读同一张表 |
+| AC-C2 每个动作的计量口径固定且公开 | 已覆盖 | S+C | `trade_entitlement_template` 存每个动作的消耗值；`GET /entitlement/spec` 公开该表；扣减代码读同一张表。**前端出口是 `/points` 的「权益说明」表**（`modules/points/ui/components/entitlement-spec.vue`）：五行动作各显示 `costLabel` 与 `valueLabel`，表格下方渲染 `interruptPolicy.label`——三处文案全部取服务端字段，前端不拼数字（否则配置一改就与扣减分叉） |
 | AC-C3 扣减顺序固定 | 已覆盖 | S | `BillingLedgerService.consume()` 内部顺序：周期额度 → 购买积分；顺序硬编码在一处，不配置 |
-| AC-C4 高价动作执行前二次确认 | 已覆盖 | C | `useBillingConfirm()` 在 `cost > threshold` 时先弹「本次消耗 X，剩余 Y」；阈值来自 `entitlement/spec` |
+| AC-C4 高价动作执行前二次确认 | **未覆盖（无触发条件）** | C | 条文的前提是「某动作的消耗高于一次普通解读」。当前种子数据里 `trade_entitlement_template.cost` 只有 INSIGHT 一列为 1，其余四列全是 0，**不存在任何 `cost > 1` 的动作**，二次确认框永远不会触发。原写「`useBillingConfirm()` 在 `cost > threshold` 时先弹」是**不存在的实现**（全仓无该 hook、无该文案）。不补的理由：造一个永远不出现的确认框等于给自己加一条无人走的分支（CLAUDE.md §7 第 3、5 条）。**将来真正出现高价动作时**（如批量导出、超长追问把 `cost` 配成 >1）再补，落点应是「`/points` 的权益说明已经告诉用户单价」+ 入口处按 `#3` 的 `cost` 比对阈值弹一次；阈值本身也需要产品给数，见 16.1 A1 |
 | AC-C5 只有成功产出才扣减 | 已覆盖 | S | 两段式：`reserve()` 占位 → 产出成功 `commit()` / 失败 `release()`；`release` 写一条 `RESERVE_RELEASE` 流水。**主动中断默认走 `release` 全额退回**，`commit` 分支由 `billing.interrupt.charge.enabled` 控制（BILL-026） |
 | AC-C6 额度耗尽不阻断已有内容 | 已覆盖 | S+C | 拦截只作用于「新增生成」入口；读接口不经过 `BillingGateService` |
 | AC-C7 导出按档位放行，不重复扣积分 | 已覆盖 | S+C | 导出走权益判定（`EXPORT`），不走额度；两种拦截的 `reasonCode` 不同 |
@@ -845,7 +845,7 @@ modules/<domain>/
 | 位置 | 内容 | 为什么放这里 |
 |---|---|---|
 | `packages/contracts` | `Plan` / `Sku` / `Price` / `Order` / `Subscription` / `Entitlement` / `PointGrant` 等类型 | 前后端共用一份类型定义，避免字段名漂移 |
-| `apps/pc/src/billing/` | `useBillingGate()` / `useBillingConfirm()` / `formatMoney()` | 跨 5 个模块复用（超过 2 处才抽，见 CLAUDE.md §7 第 5 条） |
+| `apps/pc/src/billing/` | `formatMoney()` / `blockReasonText()` / `analytics.ts` / `api-error.ts` / `http.ts`（`billingHttp`） | 跨 5 个模块复用（超过 2 处才抽，见 CLAUDE.md §7 第 5 条）。**原设计还列了 `useBillingGate()` / `useBillingConfirm()` 两个 hook，两者都未落地**：门禁判定在服务端（`BillingGateService`），前端只消费 `reasonCode`，没有客户端复用的「判一遍再放行」逻辑；二次确认的触发条件不存在（见 4.4 AC-C4）。写成两个空 hook 只会多两层无调用方的间接 |
 | `apps/pc/src/modules/<domain>/api/` | 各域接口 | 按域隔离，不建大一统的 `billing-api.ts` |
 
 **`formatMoney` 必须处理零小数币种**：`Intl.NumberFormat(locale, { style:'currency', currency, minimumFractionDigits: scale })`，`scale` 由 `currency` 查表得出，不能硬编码 2。
@@ -2637,7 +2637,8 @@ public interface BillingChannelClient {
 
 | 场景 | 约定 |
 |---|---|
-| `1_060_004_000` / `_001` / `_002` / `_003` | 由 `useBillingGate()` 统一接管，渲染「差额 + 两个出口」，不在页面内各自处理 |
+| `1_060_004_001` | 由 `billing/quota-shortfall.ts` 统一接管（全局面板挂在 `App.vue`），渲染服务端给的差额句 + 两个出口，不在页面内各自处理（AC-B6） |
+| `1_060_004_000` / `_002` / `_003` | 目前只有 `_000` 有专门引导（导出升级引导，`archive/export-upgrade-guide.ts`）；`_002` / `_003` 按下方「其余 `1_060_*`」显示 `msg`。**原先这里写「四个码都由 `useBillingGate()` 接管」是错的**——该 hook 从未存在（见 6.3.3） |
 | `1_060_008_000` | 下单页顶部常驻提示条（不是 toast），并在「购买」按钮上禁用；不弹模态——模态会让用户以为是偶发错误 |
 | 其余 `1_060_*` | 统一 toast + 展示 `msg`；不弹模态 |
 | 渠道错误 | 适配层映射为我方码，**不把渠道错误码透给前端**（AC-K18） |
@@ -3974,10 +3975,10 @@ sequenceDiagram
 | AC-A6 / A7 | 调价后旧订单金额不变；币种下单后锁定 | 集成 |
 | AC-A8 / A9 / C7 | 免费档导出被拦且入口可见；付费档正常；降级后已下载文件不受影响 | E2E + 集成 |
 | AC-B1 / B2 / B3 / B4 / B5 / B7 | 余额三数并存；明细六要素；来源可区分；两类有效期；无编辑入口；冻结单列 | 单元 + E2E |
-| AC-B6 / C8 | 差额与两出口；两种拦截码不同；拦截无副作用 | 单元 + 契约 |
+| AC-B6 / C8 | 差额与两出口；两种拦截码不同；拦截无副作用（**B6 已补：`TradeEntitlementApiImplTest` 2 条断言差额句、`quota-shortfall.spec.ts` 4 条、`gate-recovery.spec.ts` 4 条、`quota-shortfall.spec.ts` e2e 3 条、真栈 `quota-shortfall-real.spec.ts` 1 条**） | 单元 + 契约 + E2E + 真栈 |
 | AC-C1 / C2 / C3 / C5 | 日重置；口径一致；扣减顺序；失败必退 | 单元 + 集成 |
 | **日额度写入** | 免费档第一次解读成功 → `member_quota_daily` 新增一行 `used=1`；第二次 → 同一行 `used=2`（**不是两行**，`uk_member_quota_daily` 拦住）；产出失败/中断 → `used` 不变；跨 UTC 日 → 新行 `used=1`，旧行原样保留（8.1.15(1)） | 单元 + 集成 |
-| AC-C4 / C6 / C9 | 二次确认；额度耗尽不阻断读；档案上限与删除释放 | E2E + 集成 |
+| AC-C2 / C4 / C6 / C9 | 口径公开且与扣减一致（`/points` 权益说明表，`points-page.spec.ts` 2 条）；二次确认**无触发条件不测**（见 4.4）；额度耗尽不阻断读；档案上限与删除释放 | E2E + 集成 |
 | AC-D1 ～ D7 | 订单号唯一；状态互斥；23h 关单；幂等；取消；筛选；订单↔权益双向 | 契约 + 集成 |
 | AC-E1 ～ E6 | 跳转次数；渠道确认才发权益；1 分钟到账；重试；防重复；支付方式来自渠道 | 集成 + E2E |
 | AC-E7 / E8 | 支付回原会话；登录回原入口，盘面与输入不丢 | E2E（**最容易被漏测，必须单独用例**） |
@@ -4052,6 +4053,7 @@ sequenceDiagram
 | 范围 | 命令 |
 |---|---|
 | 服务端单测 | `cd agent-cloud-mini && mvn -pl yudao-module-trade/yudao-module-trade-server test` |
+| 服务端按功能（PR 门禁） | `cd agent-model-workspace && pwsh -File scripts/quality/test-feature.ps1 -Feature billing.points`（五个 `billing.*` 均已登记 `backendTests`，见 15.4.1） |
 | 服务端全部（受影响） | `cd agent-model-workspace && pnpm test:changed` |
 | PC 门户 | `cd agent-hlw-web && pnpm verify` |
 | 运营后台 | `cd agent-sys-web && pnpm ts:check && pnpm lint` |
@@ -4067,6 +4069,26 @@ sequenceDiagram
 | 真机租户验证 | **已执行**（S1 建表后逐片真机验，记录在各任务行的 ✅ 段）；未覆盖的项逐条写在该段「未执行」里 |
 | 真实 Stripe 测试模式联调 | **未执行**，依赖 KYB（渠道侧一律 `@MockitoBean` / WireMock） |
 
+#### 15.4.1 `billing.*` 的 `backendTests` 登记（2026-11-26 补）
+
+**问题**：`test-catalog.json` 里五个 `billing.*` 功能的 `backendTests` 一直是空数组（当时全仓只有 `auth.email-code` 与 `auth.member-password` 有）。后果是 **PR 门禁从不跑 trade 的验收类**——改计费后端时 `test:changed` 只报「缺测试改动」，而真正该跑的 8 个验收类一条都不执行。
+
+**补法**：按功能归属把 trade 的测试类分组，每组一条 `mvn`（形状照抄 `auth.email-code`：`-o -B -pl yudao-module-trade/yudao-module-trade-server -am -Dtest=<逗号分隔> -Dsurefire.failIfNoSpecifiedTests=false test`）。
+
+| 功能 | 命令名 | 覆盖的类 |
+|---|---|---|
+| `billing.plans` | `trade-plan-query` | `S2PlanAcceptanceTest`、`PlanQueryServiceTest`、`EntitlementSpecServiceTest`、`TradePlanMapperTest` |
+| `billing.checkout` | `trade-order-pay` | `S3OrderPayAcceptanceTest`、`S3GrantLatencyAcceptanceTest`、`OrderServiceTest`、`QuoteServiceTest`、`PayServiceImplTest`、`OrderPayStateTest`、`OrderExpireJobTest`、`CurrencyScaleTest`、`StripeChannelClientTest` |
+| `billing.membership` | `trade-subscription-overview` | `S5SubscriptionAcceptanceTest`、`SubscriptionAppServiceTest`、`SubscriptionStatusMapperTest`、`AutoRenewServiceTest`、`UpgradeServiceTest`、`DowngradeServiceTest`、`SubscriptionRenewServiceTest`、`SubscriptionRenewalServiceTest`、`OverviewServiceTest`、`WalletRecordQueryServiceTest`、`AppSubscriptionControllerTest`、`AppOverviewControllerTest` |
+| `billing.orders` | `trade-order-detail-appeal` | `AppOrderControllerTest`、`TradeOrderMapperTest`、`AppAppealControllerTest`、`AppealServiceTest`、`S6RefundAppealAcceptanceTest`、`RefundServiceTest` |
+| `billing.points` | `trade-points-quota` | `S4PointsQuotaAcceptanceTest`、`BillingGateServiceTest`、`BillingLedgerServiceTest`、`BillingLedgerWriteEntryTest`、`MemberQuotaDailyMapperTest`、`MemberPointGrantMapperTest`、`PointRecordQueryServiceTest`、`AppBalanceControllerTest`、`AppPointRecordControllerTest`、`TradeEntitlementApiImplTest` |
+
+**实测（2026-11-27 五条全部真跑）**：`billing.plans` `Tests run: 27`、`billing.checkout` `139`、`billing.membership` `117`、`billing.orders` `81`、`billing.points` `55`，五条均 `Failures: 0, Errors: 0, Skipped: 0` + `BUILD SUCCESS`。合计 **419 条**。
+
+> 上一版这里写的是「只真跑了 `billing.plans`，其余四条只核过类名存在」。留一句说明为什么当时不能算数：`-Dtest=` 里写错一个类名时 `failIfNoSpecifiedTests=false` 会让它静默通过，所以「类存在」不等于「跑到了」。五条都跑过之后，「静默通过」这个风险才算排掉 —— 每条都给出了非零的 `Tests run` 数。
+
+**没有登记的两组，各有理由**：① `S7NoticeAcceptanceTest` / `S8ReconcileRiskAcceptanceTest` / `TradeMetricsAssertionTest` / `MemberNotice*` / `Admin*` —— 它们对应的是通知、对账、风控与运营后台，而 `test-catalog.json` 里没有对应功能（`admin.console` 是运维后台整体的功能项，挂在它下面会让「改一个计费通知」把整后台的测试拉起来）。② `BillingConfigCacheTest` / `GateTraceArchiveJobTest` / `RegionResolverTest` / `TradeEnumsTest` 是横切工具类，随各自功能一起跑到的机会更高，单独登记只会重复执行。
+
 ### 15.5 本文的文档门禁结果
 
 ```text
@@ -4074,9 +4096,11 @@ node scripts/quality/docs-check.mjs
 ```
 
 ```text
-WARN 235 个已定义需求未出现在追踪矩阵（设计文档新增需求后请补矩阵）：PRD-002、PRD-004、…
-docs-check OK: 69 Markdown files, 41 substantive docs, 378 unique requirement IDs, 1 warning(s)
+WARN 235 个已定义需求未出现在追踪矩阵（设计文档新增需求后请补矩阵）：PRD-002、PRD-004、PRD-Q-001、PRD-Q-002、AI-003、…
+docs-check OK: 72 Markdown files, 44 substantive docs, 378 unique requirement IDs, 1 warning(s)
 ```
+
+（**2026-11-26 复跑**：`72 Markdown files, 44 substantive docs`——比上次多 3 篇、2 篇实质文档，是本轮之外其他人新增的文档；`378` 个需求编号与告警数 `235` 未变。下行的 `69 / 41` 是 11-24 写本文时的数字，留作对照。）
 
 （2026-11-24 新增 [tasks.md](tasks.md) 后同一命令输出为 `70 Markdown files, 42 substantive docs`，其余两项不变。本行数字为 4147 行版本时执行的结果。）
 
@@ -4213,7 +4237,7 @@ docs-check OK: 69 Markdown files, 41 substantive docs, 378 unique requirement ID
 
 ### 17.5 这一节不能替代什么
 
-**它不能替代排期。** 本章只定顺序与边界，不定人力与工时——每片的实际工作量取决于团队对 yudao 的熟悉程度，那不是我能在文档里判断的。**任务拆分已在 [tasks.md](tasks.md)**：124 个任务、611h、关键路径 96h（含统一验收 102h），逐片按「基础设施 / 数据层 / 服务层 / 接口层 / 前端层 / 测试」六层列出，每行带端、工时、依赖、并行与完成标准。本章只定切片顺序与边界，任务级顺序以 tasks.md 的 `依赖：` 为准。
+**它不能替代排期。** 本章只定顺序与边界，不定人力与工时——每片的实际工作量取决于团队对 yudao 的熟悉程度，那不是我能在文档里判断的。**任务拆分已在 [tasks.md](tasks.md)**：124 个任务、614h、关键路径 96h（含统一验收 102h），逐片按「基础设施 / 数据层 / 服务层 / 接口层 / 前端层 / 测试」六层列出，每行带端、工时、依赖、并行与完成标准。本章只定切片顺序与边界，任务级顺序以 tasks.md 的 `依赖：` 为准。
 
 **判定「可以开始排期」的条件**：S1 的 DDL 评审通过、S2 的接口形状（9.2.3）评审通过、以及 16.1 的六条假设逐条有结论。三者缺一，排出来的期会在中途返工。
 

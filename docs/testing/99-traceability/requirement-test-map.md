@@ -105,33 +105,34 @@
 
 商业化域的需求与验收在 [60-billing/requirements.md](../../design/60-billing/requirements.md)，用例设计在 [60-billing/design.md](../../design/60-billing/design.md) 第 15.2 节（按验收组列出必测点与测试层），任务拆解在 [60-billing/tasks.md](../../design/60-billing/tasks.md)。
 
-**2026-11-25 复核：代码已开工，本节原先「94 条全部缺失」的结论作废。** 当前状态：
+**2026-11-26 复核（本行取代 11-25 的结论）：代码已基本完成，先前记的七处「未覆盖 / 未实现」有六处已不成立。** 当前状态：
 
-- `agent-cloud-mini/yudao-module-trade` 已建，模块测试 **622 条全绿**（`mvn -o -pl yudao-module-trade/yudao-module-trade-server -am test`）；
-- 五个纵向切片的验收类已落地：`S2PlanAcceptanceTest`、`S3OrderPayAcceptanceTest`（15 条）、`S4PointsQuotaAcceptanceTest`（13 条）、`S5SubscriptionAcceptanceTest`、`S6RefundAppealAcceptanceTest`（10 条）、`S7NoticeAcceptanceTest`、`S8ReconcileRiskAcceptanceTest`；
-- 前端 `agent-hlw-web/apps/pc/src/modules/` 下已有 `plans` / `checkout` / `points` / `membership` 四个模块，`orders` 仍缺（T83 阻塞）；
-- `agent-sys-web` 的四个运营页（订单 / 补发 / 对账 / 风控）各有 Playwright 主路径用例。
+- `agent-cloud-mini/yudao-module-trade` 已建，模块测试 **701 条全绿**（`mvn -o -pl yudao-module-trade/yudao-module-trade-server -am test`；测试类 82 个）。pay 全模块 **206 条**（35 skipped 为既有）同时绿；
+- 八个验收类已落地：`S2PlanAcceptanceTest`（5）、`S3OrderPayAcceptanceTest`（15）、`S3GrantLatencyAcceptanceTest`（2）、`S4PointsQuotaAcceptanceTest`（13）、`S5SubscriptionAcceptanceTest`（14）、`S6RefundAppealAcceptanceTest`（13）、`S7NoticeAcceptanceTest`（7）、`S8ReconcileRiskAcceptanceTest`（10）；
+- 前端 `agent-hlw-web/apps/pc/src/modules/` 下五个模块齐全：`plans` / `checkout` / `points` / `membership` / **`orders`**（T83 已完成，不再是缺口）；
+- PC 侧带 `@feature:billing.*` 的 e2e **39 条**（`billing.checkout` 13 = `checkout-consent` 5 + `checkout-wallet` 5 + `checkout-result` 3；`billing.membership` 12 = `membership-page` 7 + `wallet-records` 4 + `membership-login-resume` 1；`billing.orders` 6；`billing.points` 6；`billing.plans` 2）。E8 的用例在 `ai-login-resume.spec.ts`，走的是既有 `@feature:ai.*` 标签，不计入这 39；
+- `agent-sys-web/e2e/` 四个运营页（`business-order` / `point-grant` / `reconcile` / `risk`）各有 Playwright 主路径用例。
 
 本节按**验收组**收录，不按单条 `AC-*` 铺开——94 行会让矩阵从「有回归价值的清单」退化成编号镜像，与本文件第 10 行的定位冲突。逐条必测点见 design.md 15.2。
 
 | 需求 ID | 验收行为 | 当前覆盖 | 证据/建议位置 |
 |---|---|---|---|
-| AC-A1–A11 | 套餐页呈现五类商品、对比维度完整、当前档位、多币种、调价只影响新单 | 部分 | `S2PlanAcceptanceTest`（后端契约）；套餐页 E2E 在 `agent-hlw-web` |
-| AC-B1–B7 | 余额三数并存、明细六要素、来源可区分、两类有效期、冻结单列 | 已有 | `S4PointsQuotaAcceptanceTest.testAcB1B7_*` / `testAcB2_*`；`AppBalanceControllerTest` |
-| AC-C1–C9 | 日重置、口径一致、扣减顺序、失败必退、额度耗尽不阻断读 | 已有 | `S4PointsQuotaAcceptanceTest`（日额度三句 + C2/C3/C5/C7）；C4/C6 属前端与读接口，见 T64 的「未覆盖」 |
-| AC-D1–D7 | 订单号唯一、状态互斥、23h 关单、幂等、取消、双向追溯 | 部分 | `S3OrderPayAcceptanceTest`（D1～D6）；**D7 与迟到支付未覆盖**（见 T46） |
-| AC-E1–E8 | 跳转次数、渠道确认才发权益、重试防重复、支付回原会话 | 部分 | `S3OrderPayAcceptanceTest`（E2/E4/E5/E6）；**E3 与 E7/E8 未覆盖**（前者要 P99 断言、后者要真后端） |
-| AC-F1–F11 | 生效、降级不伤内容、到期提示、关自动续费、升级顺延、退款终止 | 部分 | `S5SubscriptionAcceptanceTest`（含 BILL-025）；**F9 退款终止订阅未实现**（见 T84） |
-| AC-G1–G5 | 会员中心一屏四要素、三查、开关、未登录回原页、支付后同步 | 部分 | `agent-hlw-web` `membership-page.spec.ts`（G1～G3、G5）+ `checkout-consent.spec.ts`（J1/J2）；**G4 只有机制用例，J3/J4 界面未做**（见 T110） |
-| AC-H1–H5 | 申诉时限、政策勾选、未开通退回、回滚规则、争议冻结 | 已有 | `S6RefundAppealAcceptanceTest`（10 条，H1～H5 全覆盖，含三结论与不冻结） |
-| AC-I1–I8 | 四类通知 + 邮件、每日对账、运营四项能力、可追溯、指标可算 | 部分 | `S7NoticeAcceptanceTest`、`S8ReconcileRiskAcceptanceTest`、`TradeMetricsAssertionTest`；**I8 的四项界面有 e2e，订单列表页（T83）缺** |
-| AC-J1–J5 | 含税标注、三份条款、自动续费披露、年龄、免责语 | 部分 | `checkout-consent.spec.ts`（J1/J2）；**J3/J4 阻塞于用户未提交的 locale 文件**（见 T110） |
-| AC-K1–K18 | 渠道准入、辖区、五态映射、幂等键、Webhook、税、换渠道只换适配层 | 部分 | `S3OrderPayAcceptanceTest`（K3/K7/K9/K11/K12/K16）、`SubscriptionStatusMapperTest`；**K 组依赖真实渠道的条目未测**（`BillingChannelClient` 无实现） |
+| AC-A1–A11 | 套餐页呈现五类商品、对比维度完整、当前档位、多币种、调价只影响新单 | 已有 | 后端 `S2PlanAcceptanceTest`（A1/A2/A11、A3/A10、A4/A5、A6/A7、J1/J2 五组）；前端 `plans-page.spec.ts` 2 条（五档卡片 + 对比表 + 币种原地换价、顶层不可购买时给原因） |
+| AC-B1–B7 | 余额三数并存、明细六要素、来源可区分、两类有效期、冻结单列、余额不足给差额与两个出口 | 已有 | `S4PointsQuotaAcceptanceTest.testAcB1B7_*` / `testAcB2_*`；`AppBalanceControllerTest`；`points-page.spec.ts` 6 条。**B6**：`TradeEntitlementApiImplTest` 2 条（差额句、`_000` 不带数字）+ `quota-shortfall.spec.ts` 4 条 + `gate-recovery.spec.ts` 4 条 + e2e `quota-shortfall.spec.ts` 3 条 + 真栈 `fullstack/quota-shortfall-real.spec.ts` 1 条 |
+| AC-C1–C9 | 日重置、口径一致、扣减顺序、失败必退、额度耗尽不阻断读 | 已有（C4 除外） | `S4PointsQuotaAcceptanceTest`（日额度三句 + C2/C3/C5/C7）；C2 的前端出口 `points-page.spec.ts` 2 条（权益说明表逐行服务端文案 + `#3` 失败不拖垮余额）。**C4 二次确认无触发条件**：种子数据里没有 `cost > 1` 的动作，见 design 4.4 |
+| AC-D1–D7 | 订单号唯一、状态互斥、23h 关单、幂等、取消、双向追溯 | 已有 | `S3OrderPayAcceptanceTest`（D1～D6）；**D7 由 `S3GrantLatencyAcceptanceTest`（订单↔权益双向）+ `AppOrderControllerTest.testGetOrder_mapsDetailBlocks`（详情四块）+ `TradeEntitlementLogMapperTest`（一单五维一次取齐）覆盖**；迟到支付由 `S3OrderPayAcceptanceTest` 的 `status=30/20 后收到 succeeded` 用例覆盖；前端 `orders-page.spec.ts` 6 条 |
+| AC-E1–E8 | 跳转次数、渠道确认才发权益、重试防重复、支付回原会话 | 已有 | `S3OrderPayAcceptanceTest`（E1/E2/E4/E5/E6）；**E3 由 `S3GrantLatencyAcceptanceTest.testAcE3_entitlementIsGrantedWithinTheLatencyBudget` 覆盖**（两端时间落库 + 60 秒上限）；**E7 由 `checkout-result.spec.ts` 的 `purchaseReturn` 用例覆盖**（回跳后消费 `sessionId` 并搬草稿、搬完即删）；**E8 由 `ai-login-resume.spec.ts` 覆盖**（登录后续跑原动作、盘面与输入不丢） |
+| AC-F1–F11 | 生效、降级不伤内容、到期提示、关自动续费、升级顺延、退款终止 | 已有 | `S5SubscriptionAcceptanceTest`（14 条，含 BILL-025）；**F9 已实现并被两处断言**：`RefundServiceTest`（`cancel_reason=REFUND_TERMINATED`）与 `S6RefundAppealAcceptanceTest`（同断言 + 通知） |
+| AC-G1–G5 | 会员中心一屏四要素、三查、开关、未登录回原页、支付后同步 | 已有 | `membership-page.spec.ts` 7 条（G1～G3、G5 四要素与乐观更新）+ `membership-login-resume.spec.ts`（**G4 专门用例：未登录访客访问 `/membership` → 登录 → 回原页而不是「已下线」**） |
+| AC-H1–H5 | 申诉时限、政策勾选、未开通退回、回滚规则、争议冻结 | 已有 | `S6RefundAppealAcceptanceTest`（13 条，H1～H5 全覆盖，含三结论与不冻结）；H2 的下单侧在 `checkout-consent.spec.ts`（两个独立法定同意 + 年龄） |
+| AC-I1–I8 | 四类通知 + 邮件、每日对账、运营四项能力、可追溯、指标可算 | 已有 | `S7NoticeAcceptanceTest`、`S8ReconcileRiskAcceptanceTest`、`TradeMetricsAssertionTest`；I8 的四项界面由 `agent-sys-web/e2e/` 四条（`business-order` / `point-grant` / `reconcile` / `risk`）+ 后端 `Admin*ControllerTest` 覆盖 |
+| AC-J1–J5 | 含税标注、三份条款、自动续费披露、年龄、免责语 | 已有 | `checkout-consent.spec.ts` 5 条：J1（含税/未含税两种摘要）、J2（三份条款引用）、**J3（续费披露四行：每期金额 / 周期 / 首次扣费 / 取消入口可点）**、**J4（年龄独立于两项法定同意）**、终身档不披露续费 |
+| AC-K1–K18 | 渠道准入、辖区、五态映射、幂等键、Webhook、税、换渠道只换适配层 | 部分 | `S3OrderPayAcceptanceTest`（K3/K7/K9/K11/K12/K16）、`SubscriptionStatusMapperTest`（K4/K5）、`checkout-wallet.spec.ts` + `wallet-records.spec.ts`（**K15：钱包按币种记账、每笔可追溯到订单**）、`membership-page.spec.ts`（K1）。**仍缺**：依赖真实渠道的条目（`BillingChannelClient` 无实现）与 K2 的 `REGION_BLOCKED` 接线（等 A6 / AMB-317） |
 | BILL-025–030 | 叠加升级、中断不扣、免费档可分享、拒付窗口、配置缓存、留痕归档 | 已有 | `S5SubscriptionAcceptanceTest`（025）、`S4PointsQuotaAcceptanceTest`（026/027）、`S8RiskTest`（028）、`BillingConfigCacheTest`（029）、`GateTraceArchiveJobTest`（030） |
 
-**已知的「部分」与「缺失」不是测试偷懒，各有具体原因**，逐条写在 tasks.md 的 T46 / T57 / T64 / T83 / T84 / T110 / T118 / T119 行：钱包扣款属 S5、渠道适配层无实现、迟到支付无归属任务、AC-F9 未实现、13 个 locale 文件带用户未提交改动。`AC-*` / `REQ-*` 仍不受 `docs:check` 约束（不在前缀表里），理由见 [design/README.md](../../design/README.md) 第 6.1 节。
+**仍为「部分」的只剩两类，且各有明确的阻塞来源**：① K 组里依赖真实渠道的条目（`BillingChannelClient` 无实现，真实 Stripe 联调等 KYB）；② K2 的 `REGION_BLOCKED` 接线（A6 / AMB-317 未定）。**AC-C4 不是缺口而是无触发条件**：条文前提是「某动作消耗高于一次普通解读」，而 `trade_entitlement_template.cost` 目前只有 INSIGHT=1、其余四列为 0，确认框永远不会弹；造一条无人走的分支不如等真有高价动作时再补（理由写在 design 4.4）。`AC-*` / `REQ-*` 仍不受 `docs:check` 约束（不在前缀表里），理由见 [design/README.md](../../design/README.md) 第 6.1 节。
 
-**本节的「部分 / 缺失」会让第 7 节的完成标准变红**——这是事实，不是笔误。
+**「部分」只剩渠道相关两条，且已登记为待确认事项，不会让第 7 节的完成标准意外变红。**
 
 ## 3. 必补的全栈 E2E
 
