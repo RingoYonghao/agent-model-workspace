@@ -4,7 +4,8 @@
  *
  * 走的是真实网关 + 真实 trade/pay：登录 → 套餐 → 下单 → 发起支付 → 存根结账
  * → Webhook → 权益发放 → 余额/订阅核对 → 迟到支付自动退款 → 自动续费（建渠道订阅、
- * 开关同步、到期扣款推进周期）。
+ * 开关同步、到期扣款推进周期）。给了 `ADMIN_TOKEN` 时再跑最后一段：升终身（剩余天数
+ * 折进钱包）→ 运营全额退款 → 档位/周期回滚 + 钱包折算扣回（design 10.6.3 第 4 步）。
  * 每一步打印 HTTP 码与业务码，任一步失败立即退出并打印响应体。
  *
  *   node scripts/fake-stripe/drive.mjs
@@ -19,6 +20,8 @@
  *   FAKE_STRIPE_ORIGIN 默认 http://127.0.0.1:12111
  *   DRIVE_SKU          默认 monthly
  *   DRIVE_CURRENCY     默认 USD
+ *   DRIVE_LIFETIME_SKU 默认 lifetime（升终身那一段的目标档位）
+ *   ADMIN_TOKEN        管理员 access token；给了才跑「升终身 → 退款」那一段（运营入口要权限）
  */
 import { createHash } from 'node:crypto'
 
@@ -28,6 +31,8 @@ const LOGIN_NAME = process.env.E2E_MEMBER_LOGIN_NAME ?? 'normal member'
 const PASSWORD = process.env.E2E_MEMBER_PASSWORD ?? 'Test1234!'
 const SKU = process.env.DRIVE_SKU ?? 'monthly'
 const CURRENCY = process.env.DRIVE_CURRENCY ?? 'USD'
+const LIFETIME_SKU = process.env.DRIVE_LIFETIME_SKU ?? 'lifetime'
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN
 /** 迟到支付用另一个档位：同一档位会撞「已有生效订阅」 */
 const LATE_SKU = process.env.DRIVE_LATE_SKU ?? 'point_pack_100'
 
@@ -87,6 +92,25 @@ async function pollOrder(token, no, predicate, label) {
 }
 
 const statusOf = (detail) => String(detail.status ?? detail.statusLabel ?? '')
+
+async function pollSubscription(token, predicate, label) {
+  let sub
+  for (let i = 0; i < 15; i += 1) {
+    sub = expectOk('当前订阅', await api('/app-api/trade/subscription/current', { token }))
+    if (predicate(sub)) return sub
+    await sleep(2000)
+  }
+  throw new Error(`${label}：60s 内订阅仍是 ${JSON.stringify(sub).slice(0, 400)}`)
+}
+
+/** 余额明细（AC-K15 的会员可见形态）：每一行都带 bizTypeLabel / price / balance / orderNo */
+async function walletRecords(token) {
+  const page = expectOk('余额明细', await api(
+    `/app-api/trade/wallet/record/page?pageNo=1&pageSize=20&currency=${CURRENCY}`, { token }))
+  return page.list ?? []
+}
+
+const adminApi = (path, options = {}) => api(path, { ...options, token: ADMIN_TOKEN })
 
 async function createOrder(token, skuCode, currency) {
   const idempotencyKey = `billing:order:${Date.now().toString(16).slice(-12)}${Math.floor(Math.random() * 16).toString(16)}`
@@ -300,6 +324,85 @@ if (channelSub) {
   if (renewedSub?.autoRenew !== true) fail('续费后自动续费开关被改掉了')
 } else {
   log('  ！没有渠道订阅，跳过到期扣款验证')
+}
+
+// ---------- 升终身 → 退款：折进钱包的那笔要被扣回（design 10.6.3 第 4 步）----------
+// 只在给了管理员令牌时跑：退款入口在运营侧（#26），会员侧没有。
+if (ADMIN_TOKEN) {
+  heading('升级到终身：剩余天数折进钱包（10.5）')
+  const beforeUpgrade = expectOk('当前订阅', await api('/app-api/trade/subscription/current', { token }))
+  const periodEndBefore = beforeUpgrade.currentPeriodEnd
+  const upgrade = expectOk('创建升级订单', await api('/app-api/trade/order', {
+    method: 'POST',
+    token,
+    body: {
+      skuCode: LIFETIME_SKU,
+      currency: CURRENCY,
+      idempotencyKey: `billing:order:${Date.now().toString(16).slice(-12)}`,
+      upgradeFromSubscriptionId: beforeUpgrade.id,
+      policyVersion: '2026-11-24',
+      agreeImmediatePerformance: true,
+      acknowledgeWithdrawalLoss: true,
+    },
+  }))
+  log(`✓ 升级单 ${upgrade.orderNo}，金额 ${upgrade.amount} ${upgrade.currency}（${upgrade.orderKindLabel}）`)
+  const upgradePay = await startPayment(token, upgrade.orderNo)
+  const upgradeSettled = await settle(upgradePay.sessionId)
+  log(`✓ 存根支付完成，Webhook HTTP ${upgradeSettled.webhook.httpStatus}：${upgradeSettled.webhook.body}`)
+  await pollOrder(token, upgrade.orderNo, (d) => ['10', 'PAID', '已支付'].includes(statusOf(d)), '升级单未转已支付')
+
+  const lifetimeSub = await pollSubscription(token,
+    (s) => s.skuCode === LIFETIME_SKU && !s.currentPeriodEnd, '订阅没切成终身（currentPeriodEnd 应为 null）')
+  log(`✓ 订阅 ${lifetimeSub.id}：skuCode=${lifetimeSub.skuCode} currentPeriodEnd=${lifetimeSub.currentPeriodEnd ?? 'null'}（终身没有周期）`)
+
+  const creditRow = (await walletRecords(token))
+    .find((r) => r.orderNo === upgrade.orderNo && r.bizTypeLabel === '升级折算')
+  if (!creditRow) {
+    fail('钱包里没有「升级折算」这一笔——剩余天数没折进去')
+  } else {
+    log(`✓ 钱包折算入账 ${creditRow.price}，余额 ${creditRow.balance}，追溯订单 ${creditRow.orderNo}`)
+  }
+
+  heading('运营全额退款：档位/周期回滚 + 钱包折算扣回（10.6.3 第 4 步）')
+  const adminPage = expectOk('运营查订单', await adminApi(
+    `/admin-api/trade/order/page?pageNo=1&pageSize=1&orderNo=${upgrade.orderNo}`))
+  const orderId = (adminPage.list ?? [])[0]?.orderId
+  if (!orderId) throw new Error('运营订单分页里查不到刚建的升级单')
+  const refund = expectOk('发起退款', await adminApi('/admin-api/trade/refund', {
+    method: 'POST',
+    body: {
+      orderId,
+      amount: String(upgrade.amount),
+      reason: '升终身后全额退款（联调）',
+      idempotencyKey: `billing:refund:${Date.now().toString(16).slice(-10)}`,
+    },
+  }))
+  log(`✓ 退款 ${refund.refundId}：status=${refund.status} ${refund.statusLabel} 渠道退款号=${refund.channelRefundId ?? '（无）'}`)
+  if (refund.status !== 2) fail('退款没有一次成功——停在处理中说明渠道那一步没拿到结果', refund)
+
+  const refundedOrder = await pollOrder(token, upgrade.orderNo,
+    (d) => ['40', 'REFUNDED', '已退款'].includes(statusOf(d)), '升级单没转已退款')
+  log(`✓ 升级单 ${refundedOrder.orderNo}：status=${refundedOrder.status} ${refundedOrder.statusLabel}`)
+
+  const restored = await pollSubscription(token, (s) => s.skuCode === SKU, '退款后档位没回到升级前')
+  log(`✓ 订阅回到 ${restored.skuCode}，到期日 ${restored.currentPeriodEnd}（升级前 ${periodEndBefore}）`)
+  if (new Date(restored.currentPeriodEnd).getTime() !== new Date(periodEndBefore).getTime()) {
+    fail('到期日没有按升级前的快照还原', { now: restored.currentPeriodEnd, before: periodEndBefore })
+  }
+  // SubscriptionStatusEnum.ACTIVE = 2：回滚是「还原」不是「终止」（10.6.3 第 1 步）
+  if (restored.status !== 2) fail('回滚后的订阅不是「生效中」', restored)
+
+  const clawbackRow = (await walletRecords(token))
+    .find((r) => r.orderNo === upgrade.orderNo && r.bizTypeLabel === '升级折算扣回')
+  if (!clawbackRow) {
+    fail('钱包里没有「升级折算扣回」这一笔——折算的钱留在了会员账上')
+  } else {
+    log(`✓ 钱包扣回 ${clawbackRow.price}，余额 ${clawbackRow.balance}，追溯订单 ${clawbackRow.orderNo}`
+      + '（biz_id 是退款单号，经 trade_refund 解出）')
+    if (creditRow && clawbackRow.price !== `-${creditRow.price}`) {
+      fail('扣回金额与折算金额不一致', { credit: creditRow.price, clawback: clawbackRow.price })
+    }
+  }
 }
 
 heading('结果')

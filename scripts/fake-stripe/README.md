@@ -12,7 +12,7 @@
 |---|---|
 | `seed.sql` | 往 `agent-sys` 库写 pay 应用 / stripe 渠道 / 打开 `billing.enabled`，并补 `pay_order.body` 的 DEFAULT |
 | `server.mjs` | Stripe API 存根 + 一个可点的假收银台；`/_pay` 触发支付并给 `#36` 投递已签名 Webhook；`/_renew` 模拟到期扣款 |
-| `drive.mjs` | 驱动：登录 → 套餐 → 下单 → 支付 → 收银台 → Webhook → 权益 → 幂等 → 重复下单被拒 → 迟到支付退款 → 自动续费（建渠道订阅 / 开关同步 / 到期推进周期） |
+| `drive.mjs` | 驱动：登录 → 套餐 → 下单 → 支付 → 收银台 → Webhook → 权益 → 幂等 → 重复下单被拒 → 迟到支付退款 → 自动续费（建渠道订阅 / 开关同步 / 到期推进周期）；有 `ADMIN_TOKEN` 时再加「升终身 → 运营退款 → 折算扣回」 |
 
 ## 跑法
 
@@ -33,6 +33,15 @@ $env:BILLING_PAY_APP_KEY='local_billing_app'
 ```powershell
 # 先跑 seed.sql（见文件头），等 BillingConfigCache 60s 重载后
 node scripts/fake-stripe/drive.mjs
+```
+
+给了 `ADMIN_TOKEN` 才会跑最后一段「升终身 → 运营全额退款 → 折算扣回」——退款入口在
+运营侧（`#26`），会员令牌进不去。本地拿一个令牌：往 `system_oauth2_access_token` 插一行
+（库里存的是令牌的 SHA-256，不是明文），`user_id=1`、`user_type=2`、`tenant_id=1`，
+`expires_time` 给未来即可；把明文当 `ADMIN_TOKEN` 传进来，跑完删掉那行。
+
+```powershell
+$env:ADMIN_TOKEN='<明文令牌>'; node scripts/fake-stripe/drive.mjs
 ```
 
 跑完把 `billing.enabled` 改回 `false`，并删掉 `ch_fake_stripe_1` / `app_fake_stripe_1`（`seed.sql` 末尾）。
@@ -67,5 +76,6 @@ node scripts/fake-stripe/drive.mjs
 ## 联调结论
 
 `docs/testing/70-evidence/releases/2026-11-27-stripe-simulation.md`：主链路全绿，
-同时暴露并修掉 6 个会让真实收款失败/钱财不对账的缺陷；三处上线缺口
-（自动续费扣款、对账人工触发、停住退款的重放）已在第二轮补齐。
+同时暴露并修掉 7 个会让真实收款失败/钱财不对账的缺陷；三处上线缺口
+（自动续费扣款、对账人工触发、停住退款的重放）已在第二轮补齐；
+「升终身 → 退款 → 折算扣回」整链（design 10.6.3 第 4 步）在第四轮 17 步跑通。

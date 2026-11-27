@@ -8,7 +8,8 @@
 > 测试映射：T28 / T31 / T37 / T46 / T76（端到端）
 
 - 执行时间：第一轮 2026-11-27 10:40–11:30；第二轮（补齐三处上线缺口）12:00–12:20；
-  第三轮（T78 第 4 步：升终身退款的钱包扣回 + 两个运营入口真机验证）18:00–18:40（本地时间）
+  第三轮（T78 第 4 步：升终身退款的钱包扣回 + 两个运营入口真机验证）18:00–18:40；
+  第四轮（升终身 → 退款整链，驱动从 15 步扩到 17 步）19:20–19:35（本地时间）
 - 环境：本机 dev（`agent.cmd start gateway system infra member pay miniapp trade`），
   PostgreSQL 17 的 `agent-sys` 库，Stripe 侧为本地存根 `127.0.0.1:12111`
 - 账号：`normal member`（`member_user.id=2`，租户 1）
@@ -25,8 +26,9 @@
 第一轮留下的三处上线缺口——**自动续费无扣款链路、对账无人工触发、停住的退款无重放**——
 第二轮已全部补齐（第 4 节）。第三轮补上 design 10.6.3 的第 4 步
 （**升终身后退款，要把折算进钱包的那笔扣回**），并在真库上验了钱包 RPC 的扣减/幂等/余额不足
-三条边界与两个运营入口（第 6 节）。剩下的是产品口径（A6 区域判定、自动续费文案）与真实沙箱验证，
-不再是代码缺口。
+三条边界与两个运营入口（第 6 节）；第四轮把这条链整体跑了一遍——升终身折算 2013、
+退款后档位与到期日回到升级前、2013 原额扣回、余额归零（2.3）。剩下的是产品口径
+（A6 区域判定、自动续费文案）与真实沙箱验证，不再是代码缺口。
 
 ## 2. 本次跑到的具体证据
 
@@ -73,6 +75,35 @@
 
 > 联调时先有一轮失败（订单 `T20261127000010/11` 卡在支付中、存根无退款无订阅）：
 > 根因是 3.7 的列宽，不是渠道配置。修完重跑即上表。
+
+### 2.3 第四轮（19:20–19:35，升终身 → 退款整链）
+
+驱动从 15 步扩到 **17 步**（给了管理员令牌才跑最后两段），整轮 17 步全绿。这一轮补的正是
+此前「只在单测里走通」的那一段：**升终身把剩余天数折进钱包，退款时必须扣回**（10.6.3 第 4 步）。
+
+| 环节 | 事实 |
+|---|---|
+| 升终身下单 + 支付 | `T20261127000016`，299.00 USD，`order_kind=3`（升级）；`upgrade_from_subscription_id=0a0f6ea3…`（月度订阅） |
+| 订阅切成终身 | `skuCode=lifetime`、`currentPeriodEnd=null`（终身没有周期，10.5） |
+| 折算入账 | 钱包 +**2013**（`floor(61 天 / 30 × 990)`，按支付时刻算），余额明细显示「升级折算」，追溯订单 `T20261127000016` |
+| 运营全额退款 | `trade_refund` `696fee4639614eae8fcdae67d683570b`，`status=2`、`pay_refund_id=re_test_5976e8b75bf8f3b292`；升级单 status 40 |
+| 档位/周期回滚 | 订阅回到 `sku_monthly`、`status=2 生效中`、`current_period_end=2027-01-27 19:28:42`——与下单时落的 `upgrade_from_period_end` **逐字相同** |
+| 折算扣回 | 钱包 −**2013**，余额 0；余额明细显示「升级折算扣回」，追溯订单同样是 `T20261127000016`（`biz_id` 是退款单号，经 `trade_refund` 解出） |
+
+数据库复核（`agent-sys`）：
+
+```text
+trade_order  T20261127000016  status=40 order_kind=3
+             upgrade_from_period_end=2027-01-27 19:28:42  wallet_credit_amount=2013  amount=29900
+trade_refund 696fee46…  status=2  amount=29900  pay_refund_id=re_test_5976e8b75bf8f3b292
+pay_wallet_transaction  2126277105674104834（订单 ID）  biz_type=5  +2013  balance=2013
+                        696fee46…（退款单 ID）          biz_type=5  −2013  balance=0
+pay_wallet              balance=0  total_expense=0（扣回不是消费，不涨累计消费）
+trade_subscription      sku_monthly  status=2  current_period_end=2027-01-27 19:28:42  auto_renew=1
+```
+
+**两个 `biz_id` 不同是这条链的关键**：折算入账用订单 ID、扣回用退款单 ID。若都按订单 ID 记，
+pay 的 `(bizId, bizType)` 幂等会把扣回当成「折算的重试」直接吞掉——钱包里那笔钱就留下了。
 
 ## 3. 修掉的 7 个缺陷
 
@@ -243,6 +274,9 @@ type text`（也写进 `scripts/fake-stripe/seed.sql`，重复执行不报错）
     原 `re_test_fdd59145e52b10dd47`
   - 临时插的一行管理员令牌（`system_oauth2_access_token`）验完已删
 - `node scripts/fake-stripe/drive.mjs` → **15 步全通过**（首轮 11 步 + 渠道订阅 / 开关 / 到期扣款 4 步）
+- `ADMIN_TOKEN=… node scripts/fake-stripe/drive.mjs`（第四轮）→ **17 步全通过**
+  （再加「升终身折算」与「运营全额退款 + 折算扣回」两步），关键字段见 2.3；
+  数据库复核结果也见 2.3
 - 网关签名投递（错误签名 401 / 正确签名 200）
 - 第二轮修复（3.7）只动了 DDL 与本机列类型；之后仅改了一条启动日志文案与 pay 侧
   `billing.stripe.api-base-url` 的默认值，没碰逻辑，因此沿用上一条全量结果
@@ -256,16 +290,16 @@ type text`（也写进 `scripts/fake-stripe/seed.sql`，重复执行不报错）
 - `RefundReplayJob` 的定时触发未等 10 分钟；`retryProcessing` 第三轮在真机点了两种形态
   （处理中 + 无渠道结果、已成功幂等），**「渠道可用时真正重放成功」没验到**：库里那两笔
   卡住的退款指向的是 3.7 期间没写成 `channel_order_no` 的支付单，重放只会回到「等渠道」
-- **「升终身 → 退款」整链未在真库上跑**：T78 第 4 步由单测（H2 + mock 的 `PayWalletApi`）
-  与真机 RPC 两段分别验证，中间那一步（`UpgradeService.creditWallet` 记
-  `wallet_credit_amount` 后 `RefundService.clawBackWalletCredit` 真的扣到）只在单测里走通
+- **「升终身 → 退款」整链**第四轮已跑通（2.3）；仍未覆盖的是它的两个边角：
+  ① 折算的钱**被花掉一半**再退款（只扣到 0、差额记损失）——这一支只有单测；
+  ② 多次升级叠加后（月度 → 年度 → 终身）退款，`upgrade_from_period_end` 取的是最后一次升级前的值
 - 真实 Stripe 沙箱未接（无账号，全程用存根）
 
 ## 7. 测试数据与环境改动
 
 - `pay_app` `app_fake_stripe_1`、`pay_channel` `ch_fake_stripe_1`：联调用，跑完已删；
-  重新插入用 `scripts/fake-stripe/seed.sql`
-- `infra_config.billing.enabled`：临时 `true`，联调结束已恢复 `false`
+  重新插入用 `scripts/fake-stripe/seed.sql`（第四轮同样用完即删，存根进程已停）
+- `infra_config.billing.enabled`：临时 `true`，每轮结束都恢复 `false`
 - `pay_order.body` 默认值：**保留**（缺陷修复，见 3.5；DDL 源文件同改）
 - `pay_order_extension` / `pay_refund` / `pay_transfer` 的 `channel_notify_data`
   类型放宽为 `text`：**保留**（缺陷修复，见 3.7；DDL 源文件同改）
@@ -278,4 +312,7 @@ type text`（也写进 `scripts/fake-stripe/seed.sql`，重复执行不报错）
   管理员令牌（`system_oauth2_access_token` id `9990000000000000001`）也已删
 - `trade_order` 两列 `upgrade_from_period_end` / `wallet_credit_amount`：**保留**（T78 第 4 步，
   见 `sql/postgresql/billing_20_order_lifetime_refund_20261127.sql`）
-- 存根本地状态（会话/退款/价格/订阅）用 `POST /_reset` 清空
+- 第四轮的钱包（`pay_wallet` user 2 / type 11）**保留**：余额已归零，+2013 / −2013 两行流水
+  是 `T20261127000016` 的账实记录；`trade_subscription` 的月度订阅**已软删**（`deleted=1`），
+  恢复「无生效订阅」的起跑状态；第四次插入的管理员令牌同样已删
+- 存根本地状态（会话/退款/价格/订阅）用 `POST /_reset` 清空；换一轮联调前 `_state` 应为全空
