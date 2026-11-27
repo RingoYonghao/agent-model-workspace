@@ -3978,7 +3978,7 @@ sequenceDiagram
 | AC-B6 / C8 | 差额与两出口；两种拦截码不同；拦截无副作用（**B6 已补：`TradeEntitlementApiImplTest` 2 条断言差额句、`quota-shortfall.spec.ts` 4 条、`gate-recovery.spec.ts` 4 条、`quota-shortfall.spec.ts` e2e 3 条、真栈 `quota-shortfall-real.spec.ts` 1 条**） | 单元 + 契约 + E2E + 真栈 |
 | AC-C1 / C2 / C3 / C5 | 日重置；口径一致；扣减顺序；失败必退 | 单元 + 集成 |
 | **日额度写入** | 免费档第一次解读成功 → `member_quota_daily` 新增一行 `used=1`；第二次 → 同一行 `used=2`（**不是两行**，`uk_member_quota_daily` 拦住）；产出失败/中断 → `used` 不变；跨 UTC 日 → 新行 `used=1`，旧行原样保留（8.1.15(1)） | 单元 + 集成 |
-| AC-C2 / C4 / C6 / C9 | 口径公开且与扣减一致（`/points` 权益说明表，`points-page.spec.ts` 2 条）；二次确认**无触发条件不测**（见 4.4）；额度耗尽不阻断读；档案上限与删除释放 | E2E + 集成 |
+| AC-C2 / C4 / C6 / C9 | 口径公开且与扣减一致（`/points` 权益说明表，`points-page.spec.ts` 2 条 mock；真栈 `fullstack/entitlement-spec-real.spec.ts` 1 条：页面逐格 = `#3` 原文，`interruptPolicy.label` 随 `billing.interrupt.charge.enabled` 在约 60s 内翻转）；二次确认**无触发条件不测**（见 4.4）；额度耗尽不阻断读；档案上限与删除释放 | E2E + 真栈 E2E + 集成 |
 | AC-D1 ～ D7 | 订单号唯一；状态互斥；23h 关单；幂等；取消；筛选；订单↔权益双向 | 契约 + 集成 |
 | AC-E1 ～ E6 | 跳转次数；渠道确认才发权益；1 分钟到账；重试；防重复；支付方式来自渠道 | 集成 + E2E |
 | AC-E7 / E8 | 支付回原会话；登录回原入口，盘面与输入不丢 | E2E（**最容易被漏测，必须单独用例**） |
