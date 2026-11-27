@@ -127,10 +127,10 @@
 | AC-H1–H5 | 申诉时限、政策勾选、未开通退回、回滚规则、争议冻结 | 已有 | `S6RefundAppealAcceptanceTest`（13 条，H1～H5 全覆盖，含三结论与不冻结）；H2 的下单侧在 `checkout-consent.spec.ts`（两个独立法定同意 + 年龄） |
 | AC-I1–I8 | 四类通知 + 邮件、每日对账、运营四项能力、可追溯、指标可算 | 已有 | `S7NoticeAcceptanceTest`、`S8ReconcileRiskAcceptanceTest`、`TradeMetricsAssertionTest`；I8 的四项界面由 `agent-sys-web/e2e/` 四条（`business-order` / `point-grant` / `reconcile` / `risk`）+ 后端 `Admin*ControllerTest` 覆盖 |
 | AC-J1–J5 | 含税标注、三份条款、自动续费披露、年龄、免责语 | 已有 | `checkout-consent.spec.ts` 5 条：J1（含税/未含税两种摘要）、J2（三份条款引用）、**J3（续费披露四行：每期金额 / 周期 / 首次扣费 / 取消入口可点）**、**J4（年龄独立于两项法定同意）**、终身档不披露续费 |
-| AC-K1–K18 | 渠道准入、辖区、五态映射、幂等键、Webhook、税、换渠道只换适配层 | 部分 | `S3OrderPayAcceptanceTest`（K3/K7/K9/K11/K12/K16）、`SubscriptionStatusMapperTest`（K4/K5）、`checkout-wallet.spec.ts` + `wallet-records.spec.ts`（**K15：钱包按币种记账、每笔可追溯到订单**）、`membership-page.spec.ts`（K1）。**仍缺**：依赖真实渠道的条目（`BillingChannelClient` 无实现）与 K2 的 `REGION_BLOCKED` 接线（等 A6 / AMB-317） |
+| AC-K1–K18 | 渠道准入、辖区、五态映射、幂等键、Webhook、税、换渠道只换适配层 | 部分 | `S3OrderPayAcceptanceTest`（K3/K7/K9/K11/K12/K16）、`SubscriptionStatusMapperTest`（K4/K5）、`checkout-wallet.spec.ts` + `wallet-records.spec.ts`（**K15：钱包按币种记账、每笔可追溯到订单**）、`membership-page.spec.ts`（K1）、**K2：`RegionResolverTest` + `PurchaseRegionGateTest` + `PlanQueryServiceTest.testGetPlanList_blockedRegionMakesAllUnpurchasable` + `OrderServiceTest`（新购拒/续费豁免）+ `StripeChannelClientTest`（取卡国），2026-11-27 真机复核见证据 §2.5**。**仍缺**：依赖真实渠道的条目（`BillingChannelClient` 无实现） |
 | BILL-025–030 | 叠加升级、中断不扣、免费档可分享、拒付窗口、配置缓存、留痕归档 | 已有 | `S5SubscriptionAcceptanceTest`（025）、`S4PointsQuotaAcceptanceTest`（026/027）、`S8RiskTest`（028）、`BillingConfigCacheTest`（029）、`GateTraceArchiveJobTest`（030） |
 
-**仍为「部分」的只剩两类，且各有明确的阻塞来源**：① K 组里依赖真实渠道的条目（`BillingChannelClient` 无实现，真实 Stripe 联调等 KYB）；② K2 的 `REGION_BLOCKED` 接线（A6 / AMB-317 未定）。**AC-C4 不是缺口而是无触发条件**：条文前提是「某动作消耗高于一次普通解读」，而 `trade_entitlement_template.cost` 目前只有 INSIGHT=1、其余四列为 0，确认框永远不会弹；造一条无人走的分支不如等真有高价动作时再补（理由写在 design 4.4）。`AC-*` / `REQ-*` 仍不受 `docs:check` 约束（不在前缀表里），理由见 [design/README.md](../../design/README.md) 第 6.1 节。
+**仍为「部分」的只剩一类，且有明确的阻塞来源**：K 组里依赖真实渠道的条目（`BillingChannelClient` 无实现，真实 Stripe 联调等 KYB）。K2 的 `REGION_BLOCKED` 接线已随 A6 定案完成（2026-11-27，判定依据为渠道下发的支付账户所在国）。**AC-C4 不是缺口而是无触发条件**：条文前提是「某动作消耗高于一次普通解读」，而 `trade_entitlement_template.cost` 目前只有 INSIGHT=1、其余四列为 0，确认框永远不会弹；造一条无人走的分支不如等真有高价动作时再补（理由写在 design 4.4）。`AC-*` / `REQ-*` 仍不受 `docs:check` 约束（不在前缀表里），理由见 [design/README.md](../../design/README.md) 第 6.1 节。
 
 **「部分」只剩渠道相关两条，且已登记为待确认事项，不会让第 7 节的完成标准意外变红。**
 

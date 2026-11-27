@@ -27,8 +27,8 @@
 第二轮已全部补齐（第 4 节）。第三轮补上 design 10.6.3 的第 4 步
 （**升终身后退款，要把折算进钱包的那笔扣回**），并在真库上验了钱包 RPC 的扣减/幂等/余额不足
 三条边界与两个运营入口（第 6 节）；第四轮把这条链整体跑了一遍——升终身折算 2013、
-退款后档位与到期日回到升级前、2013 原额扣回、余额归零（2.3）。剩下的是产品口径
-（A6 区域判定、自动续费文案）与真实沙箱验证，不再是代码缺口。
+退款后档位与到期日回到升级前、2013 原额扣回、余额归零（2.3）。A6 区域判定已在第七轮定案并真机验完（渠道下发的卡国驱动禁售，2.5），
+剩下的是自动续费文案口径与真实沙箱验证，不再是代码缺口。
 
 ## 2. 本次跑到的具体证据
 
@@ -141,6 +141,39 @@ trade_subscription      回到 yearly，status=2，current_period_end=2027-12-27
 （`WALLET_NOT_APPLICABLE_TO_POINT_PACK`），而升到终身以后没有任何档位可以再购买——这笔折算余额在
 当前产品里没有可消费的出口，只能被运营调整（或将来新增的可购商品）动到。表中那 500 是直接调 pay
 的 RPC 扣的，**模拟运营调整**，不是会员操作。
+
+### 2.5 第七轮（20:55–20:58，AC-K2 区域判定按渠道卡国）
+
+A6 定案后第一次真机验证「禁售辖区按**渠道下发的支付账户所在国**判」。名单设为 AC-K2 的三国
+`billing.region.blocked='JP,MX,TH'`，存根给这一单的卡打 `cardCountry=JP`。脚本 `F:\tmp\verify-region.sh`，
+**FAIL=0**。
+
+| 环节 | 事实 |
+|---|---|
+| 首单（日本卡） | `T20261127000023`，9.90，`payer_country=JP`；付款成功、发权益正常——**付款前渠道给不出卡国，这一单拦不住是 A6 的物理边界**，不是漏判 |
+| 套餐页（会员） | `blockReason=REGION_BLOCKED`、顶层 `purchasable=false`，五档照常返回、`0/5` 可购（能看不能买） |
+| 套餐页（匿名，同机 IP） | `blockReason=null`、可购——证明判定用的是会员的**渠道国别**，不是本机 IP（本机 IP 解析为 CN，不在名单） |
+| 新增购买（积分包） | 直接调 `#6` → `1_060_000_003`，`trade_order` 零行（不是只隐藏按钮） |
+| 续费 | 先关自动续费，再走 9.2.3 #13 `POST /subscription/{id}/renew` → `T20261127000024`，`order_kind=2`，**未被拦**（AC-K2 末条） |
+| 升级 | `#6` + `upgradeFromSubscriptionId`（月度 → 年度）→ `T20261127000025`，`order_kind=3`，**未被拦** |
+| 反证 | 同一个订阅当升级源、目标仍是月度 → `1_060_003_005`（`SUBSCRIPTION_UPGRADE_TARGET_NOT_HIGHER`）：豁免只对有真实被升级订阅的单生效，带个字段绕不过去 |
+
+数据库复核（`agent-sys`）：
+
+```text
+trade_order  T000023 kind=1 status=10 amount=990   payer_country=JP  sub=4e03dc2b…
+             T000024 kind=2 status=20 amount=990   payer_country=NULL sub=4e03dc2b…
+             T000025 kind=3 status=20 amount=9900  upgrade_from=4e03dc2b…
+trade_subscription 4e03dc2b… user=2 sku_monthly status=2 auto_renew=0
+```
+
+trade 日志有对应的 `[blocked][会员(2) 国别(JP) 在禁售名单内，拒绝新增购买]`（每次被拦一条）。
+本轮之前已用 `billing_21_order_payer_country_20261127.sql` 给库补了 `trade_order.payer_country`。
+
+**踩到的一条（脚本自身的错，前一次跑 FAIL=1）**：续费**不是** `#6` 的一个字段——`renewFromSubscriptionId`
+只是 `OrderCreateReqBO` 的服务层入参，`#6` 的请求体只收 `upgradeFromSubscriptionId`（AC-K6 那段说明了
+请求体就四个字段）。首次用 `#6` 传 `renewFromSubscriptionId` 时未知字段被忽略，整单按「新增购买」处理，
+返回 `1_060_000_003`——**这正说明客户端伪造续费语义不管用**；真机续费要走 `POST /subscription/{id}/renew`。
 
 ## 3. 修掉的 7 个缺陷
 
@@ -330,6 +363,14 @@ type text`（也写进 `scripts/fake-stripe/seed.sql`，重复执行不报错）
      终身折算 130350 按年度价算；退终身后档位回 **yearly**、到期日逐字还原、钱包 −130350 归零；
   ② 再升一次终身并扣掉钱包 500 后退款：只扣 129850、余额 0、日志
      `WARN … 折算 130350 只扣回 129850，差额 500 记损失（不追偿）`。库行与日志原文见 2.4
+- **第七轮（20:55–20:58）：AC-K2 区域判定（A6 定案后）**——`billing.region.blocked='JP,MX,TH'`，
+  存根给首单打 `cardCountry=JP`。`F:\tmp\verify-region.sh` **FAIL=0**：首单照常成交且
+  `payer_country=JP`（付款前拿不到卡国，物理边界）；随后会员套餐页 `REGION_BLOCKED`、0/5 可购，
+  匿名同机访问不受影响（证明按渠道国别不按 IP）；新增积分包被 `1_060_000_003` 拒、零订单；
+  续费（#13）与升级（#6 + `upgradeFromSubscriptionId`）都放行，同档「升级」被 `1_060_003_005` 拒。
+  库行与日志见 2.5。**trade 全量** `mvn … -pl yudao-module-trade/yudao-module-trade-server -am test`
+  （改动后第三次跑）→ **734 条全绿**（原 725 + 新增 9：`RegionResolverTest` 2、
+  `PurchaseRegionGateTest` 3、`PlanQueryServiceTest` 1、`OrderServiceTest` 2、`StripeChannelClientTest` 1）
 - 网关签名投递（错误签名 401 / 正确签名 200）
 - 第二轮修复（3.7）只动了 DDL 与本机列类型；之后仅改了一条启动日志文案与 pay 侧
   `billing.stripe.api-base-url` 的默认值，没碰逻辑，因此沿用上一条全量结果
@@ -382,3 +423,10 @@ type text`（也写进 `scripts/fake-stripe/seed.sql`，重复执行不报错）
   其中 **−500 那一行是验证用的运营调整**（`biz_id=verify_partial_clawback_*`），不对应任何订单，
   读账时按「运营扣减」理解
 - 存根本地状态（会话/退款/价格/订阅）用 `POST /_reset` 清空；换一轮联调前 `_state` 应为全空
+- 第七轮：`trade_order` 新增 `payer_country VARCHAR(2)`（`sql/postgresql/billing_21_order_payer_country_20261127.sql`，
+  已在真库执行）；`billing.region.blocked` 临时设 `JP,MX,TH`，收尾恢复空串；`pay_app` / `pay_channel` /
+  存根 / `billing.enabled` 与前几轮同样收尾；`billing.region.blocked` 恢复空串。会员 2 的
+  `T000023/24/25` 三单保留为历史，但 **`payer_country` 已置空、订阅 `4e03dc2b…` 已软删**
+  （`status=4`）——不清的话下一轮联调这个会员会一直被禁售拦住、也没有「无生效订阅」的起跑状态；
+  本轮「卡国 JP 驱动禁售」的现场以 2.5 的库行与日志为准。第一次跑留下的 `T000022` 与订阅
+  `9ac1bc88…` 同样处理（脚本自身写错的那次，见 2.5 末段）

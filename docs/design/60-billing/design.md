@@ -441,7 +441,7 @@ AC-C5 末条要求「中断时的扣减规则在权益说明中写明」。本�
 | 验收 | 覆盖状态 | 落点 | 实现要点 |
 |---|---|---|---|
 | AC-K1 账户验证先于功能上线 | 已覆盖 | 流程 | 不在代码里：开关 `billing.enabled=false` 直到 KYB 通过；无代码路径可绕过 |
-| AC-K2 三国辖区关闭购买入口 | **部分覆盖**（判定输入源待定） | S+C | 配置项 `billing.region.blocked`（逗号分隔的 ISO 3166-1 alpha-2 国别码，落 `infra_config`，见 8.5）+ `GET /plan/list` 返回 `purchasable=false`。**但「国别从哪来」未定**：条文写的是「支付账户所在国，由渠道下发」，而付款前渠道未必给得出——见 16.1 的 A6 与 AMB-317。`RegionResolver` 按「账单地址 → IP」降级实现，**不接进 #1 / #6**，等 A6 有结论再接 |
+| AC-K2 三国辖区关闭购买入口 | **已覆盖**（2026-11-27，A6 / AMB-317 已定） | S+C | 配置项 `billing.region.blocked`（逗号分隔的 ISO 3166-1 alpha-2 国别码，落 `infra_config`，见 8.5）。判定输入按 **渠道下发的支付账户所在国 → 账单地址 → IP** 降级：渠道国别由 `StripeChannelClient.queryPayment` 从 PaymentIntent 的 `payment_method_details.card.country` 取，支付成功时落 `trade_order.payer_country`，会员后续订单以它为准（`PurchaseRegionGate`）。接线：`#1` 顶层 `purchasable=false` + `blockReason=REGION_BLOCKED`，`#6` 拒绝新增购买（`1_060_000_003`）。**续费与升级不挡**（条文末条：存量会员续费照常）。首单在付款前拿不到渠道国别，只能按 IP 判——这是 A6 的物理边界，见 16.1 |
 | AC-K3 支付方式来自渠道实时可用性 | 已覆盖 | S+C | 适配层 `listPaymentMethods(currency, region)` 直连渠道；不缓存超过 5 分钟 |
 | AC-K4 计费周期用户视角与渠道一致 | 已覆盖 | S+C | 对外只有 `MONTHLY` / `YEARLY` / `LIFETIME`；适配层把年度换算成渠道要求的形式（Waffo 用 `MONTHLY`+`interval=12`） |
 | AC-K5 订阅管理可自助且地址稳定 | 已覆盖 | C | 固定路由 `/membership/subscription`；渠道托管页作为内嵌跳转，`A0028` 类错误时降级为客服入口 |
@@ -476,7 +476,7 @@ AC-C5 末条要求「中断时的扣减规则在权益说明中写明」。本�
 | K 支付渠道约束 | 18 | 17 | 0 | 1 |
 | **合计** | **94** | **93** | **0** | **1** |
 
-**唯一的「待澄清」是 AC-K2**（`AMB-317`）：条文写死「判定依据是支付账户所在国」，而渠道在**付款前**未必给得出这个值。这不是取值未定，是输入源未定——它不影响判定逻辑（T36 可做），只影响「结果接进 `#1` / `#6`」这两行调用。其余 93 条的歧义已在需求评审（需求文档第 7 章）收敛完，剩下的只有**取值未定**（额度数值、价格数值），不影响实现结构——设计里用「读配置表」覆盖，配置填什么值是运营的事。
+**原来唯一的「待澄清」AC-K2 已于 2026-11-27 落地**（`AMB-317`）：条文要求「支付账户所在国」，而渠道在**付款前**给不出这个值——现在的口径是「渠道什么时候给，就什么时候用」：付款成功后由渠道下发（Stripe 的 `payment_method_details.card.country`），落到 `trade_order.payer_country`，会员**后续**订单以它为准；首单退回「账单地址 → IP」，这是渠道能力决定的物理边界，不是实现取舍。94 条验收因此全部有结论；其余歧义只有**取值未定**（额度数值、价格数值），不影响实现结构——设计里用「读配置表」覆盖，配置填什么值是运营的事。
 
 设计阶段发现的 6 条歧义（AMB-311 ～ AMB-316）已于 **2026-11-24 全部由产品确认**，结论见 [decisions.md](decisions.md)；本文对应章节已按确认结论改写（BILL-025 ～ BILL-030）。因此这 6 条不再计为「待澄清」——它们已经有了明确口径，只是口径写在本设计与需求文档之外的那份确认记录里。
 
@@ -1973,7 +1973,7 @@ public interface BillingChannelClient {
 | `blockReason` | 触发条件 | 前端表现 |
 |---|---|---|
 | `null` | 全部通过 | 正常购买 |
-| `REGION_BLOCKED` | `billing.region.blocked` 含当前国别（AC-K2）。**「当前国别」从哪来见 16.1 的 A6 / AMB-317，未定**；`RegionResolver` 先按「账单地址 → IP」降级实现，不接进本接口 | 全部档位「暂不可购买」，说明文案「你所在地区暂不提供购买」 |
+| `REGION_BLOCKED` | `billing.region.blocked` 含当前国别（AC-K2）。国别取 `PurchaseRegionGate`：**渠道下发的支付账户所在国**（`trade_order.payer_country`，付款成功后才有）→ 账单地址 → IP；首单没有渠道国别，只能按 IP | 全部档位「暂不可购买」，说明文案「你所在地区暂不提供购买」 |
 | `RISK_BLOCKED` | 存在生效中的 `trade_risk_action`（BILL-028） | 全部档位「暂不可购买」，说明文案「你的账户暂不可发起新的购买，已有权益不受影响」+ 客服入口 |
 | `BILLING_DISABLED` | `billing.enabled=false`（AC-K1） | 页面只读，购买按钮全部隐藏 |
 
@@ -4121,7 +4121,7 @@ docs-check OK: 72 Markdown files, 44 substantive docs, 378 unique requirement ID
 | A3 | 会员**时区**暂按 UTC 处理（会员表无该字段） | AC-C1「按会员时区重置」的严格实现 | 若必须按本地时区，需在 `member_user` 加 `timezone` 列 + 前端设置项。这是**一处行为差异**，需产品确认是否接受 UTC |
 | A4 | 本期部署**单实例**，`@Scheduled` 不重复执行 | 全部定时任务（关单、到期提醒、对账、补偿） | 上多实例前必须切 XXL-Job。这是需求 5.4.5 已写明的约束 |
 | A5 | 渠道侧（Stripe）**支持 Checkout Session 整页跳转**，不需要自研卡片表单 | 支付流程形态（12.2） | **已核实（2026-11-24）：成立。** Checkout 承接卡支付的 3DS 挑战（挑战在收银台内以弹层呈现，不跳走）；整页跳转只发生在「进入收银台」与「支付后回跳」两处。**例外**：`redirect` 类支付方式（银行转账、部分钱包）仍会整页跳走再返回，这类方式由 `#22` 的 `extraAuth` 标出，不在 3DS 讨论范围内。若渠道改为一律自研表单，PCI 合规责任转移到我方，本期不做（需求第 4 章第 14 项已排除） |
-| A6 | 三国辖区判定依据是**支付账户所在国**，由渠道下发 | AC-K2 的**接线**（判定逻辑不受影响） | **未定（2026-11-24 登记为 AMB-317）**。付款前渠道通常只给 IP 与账单地址，账户所在国多半要等首次付款后才拿得到——而 AC-K2 要的是「点购买之前就知道能不能买」。退化方案是「账单地址国别」，但那要求下单前先收地址，**是流程变更不是配置变更**。这条不定，只影响「把 `RegionResolver` 的结果接进 `#1` / `#6`」这两行调用；判定逻辑（`billing.region.blocked` 匹配）与下单主链路都可以先做（17.5 的 A6 段） |
+| A6 | 三国辖区判定依据是**支付账户所在国**，由渠道下发 | AC-K2 的判定输入 | **已定（2026-11-27）**：渠道确实只在付款后才给得出（Stripe 的 `payment_method_details.card.country`），所以不追求「首单付款前就知道」——首单按「账单地址 → IP」判，付款成功后把国别落到 `trade_order.payer_country`，会员后续订单以渠道国别为准。退化到「下单前收地址」是流程变更（多一步表单），本期不采用。落地：`PurchaseRegionGate` + `#1` 的 `REGION_BLOCKED` + `#6` 的 `1_060_000_003`（续费/升级豁免） |
 
 ### 16.2 设计阶段发现的六条歧义（已于 2026-11-24 确认）
 
@@ -4152,7 +4152,7 @@ docs-check OK: 72 Markdown files, 44 substantive docs, 378 unique requirement ID
 
 **这五条没有一条会让本设计返工。** 这正是需求文档 7.3「只剩数值未定」的具体含义。
 
-**16.1 的 A6 也不属于上面五条，但它的返工面比原先估计的小。** A6 问的是「三国辖区的判定依据（支付账户所在国）付款前拿不拿得到」——拿不到就要换输入源（比如改用账单地址，那是**流程变更**：下单前多收一次地址）。但判定逻辑（`billing.region.blocked` 匹配、`RegionResolver` 的降级链）与接口形状都不变，`#1` / `#6` 只在「调用 `RegionResolver`」这一行上接线，因此 A6 不定也能把 S1 ～ S9 全部做完，只是 `purchasable` 恒为 `true`。它已登记为 [AMB-317](../90-governance/ambiguities.md)，**在它有结论前 S3 的区域判定那一段不开工**（17.5）。上面五条与 A1～A4 都只是「读配置还是读常量」的差别，A6 不是。
+**16.1 的 A6 已于 2026-11-27 落地，不需要再等结论。** 它问的是「三国辖区的判定依据（支付账户所在国）付款前拿不拿得到」——渠道明确拿不到（Stripe 只给 IP 与用户填写的地址，发卡国要等卡被确认）。取「渠道什么时候给就什么时候用」：付款成功后取 `payment_method_details.card.country` 落到 `trade_order.payer_country`，会员后续订单以它为准；首单按 IP 判。判定逻辑（`billing.region.blocked` 匹配、`RegionResolver` 的降级链）与接口形状都没变，`#1` / `#6` 各接一行 `PurchaseRegionGate`（`#6` 对续费/升级豁免）。原登记 [AMB-317](../90-governance/ambiguities.md) 已按此结论关闭。上面五条与 A1～A4 都只是「读配置还是读常量」的差别，A6 不是。
 
 ### 16.4 需求条文修订记录（原「四处偏差」已清零）
 
@@ -4200,8 +4200,8 @@ docs-check OK: 72 Markdown files, 44 substantive docs, 378 unique requirement ID
 | # | 切片 | 交付物（含接口号） | 让哪些验收可验收 | 依赖 | 可否独立上线 |
 |---|---|---|---|---|---|
 | **S1** | 地基 | 17 张表 DDL（`trade_order` 含 `pay_state` / `pay_fail_code` 两列）+ `yudao.tenant.ignore-tables` + `trade` 模块骨架（能起、能读配置）+ `ErrorCodeConstants` + `BillingConfigCache` + `BillingChannelClient` 接口定义 + 菜单种子（5 个会员端 accessCode + 14 个运营端权限码）+ `infra_config` 13 键种子 + 三处既有表加列 | AC-K1（开关就位）、AC-K6（结构上无积分支付路径）、AC-K18（业务只依赖适配层接口） | — | 可（纯新增，无入口） |
-| **S2** | 商品与套餐页 | `trade_sku` / `trade_price` / `trade_entitlement_template` 的运营数据与查询；`#1 /plan/list`、`#2 /plan/{code}`、`#3 /entitlement/spec`；PC `modules/plans` | AC-A1 ～ A7、A10、A11（读侧）；AC-K2（读侧：`purchasable=false` + `blockReason`，**字段形状可先做，`REGION_BLOCKED` 的实际判定等 A6**）；AC-J1 / J2（含税标注与三份条款引用由 `#2` 返回） | S1 | **可**：`billing.enabled=false` 时页面只读，购买按钮隐藏 |
-| **S3** | 订单与支付 | `#6 POST /order`、`#7 /order/page`、`#8 /order/{no}`、`#9 /order/{no}/pay`、`#10 /order/{no}/cancel`、`#22 /pay-method/list`、`#23 /quote`；`pay` 加 `STRIPE` 枚举 + `StripePayClient` + `#36 POST /admin-api/pay/notify/stripe`（`PayNotifyController` Stripe 分支）；`trade_channel_event` 幂等；`pay_state` 的写入与回查（10.3.1，含 `TradeOrderApi.notifyPayProgress` 与 9.4 的事件订阅清单）；区域判定与税额落库（**区域判定等 AMB-317**，税额不依赖它，可先做） | AC-D1 ～ D7、AC-E1 ～ E6；AC-K2（写侧：下单拒绝，**待 A6**）、AC-K3、AC-K7、AC-K9、AC-K11、AC-K12、AC-K16 | S2 | 可（开关控制）；**区域判定那一段单列，等 A6 结论** |
+| **S2** | 商品与套餐页 | `trade_sku` / `trade_price` / `trade_entitlement_template` 的运营数据与查询；`#1 /plan/list`、`#2 /plan/{code}`、`#3 /entitlement/spec`；PC `modules/plans` | AC-A1 ～ A7、A10、A11（读侧）；AC-K2（读侧：`purchasable=false` + `blockReason=REGION_BLOCKED`，输入由 `PurchaseRegionGate` 提供）；AC-J1 / J2（含税标注与三份条款引用由 `#2` 返回） | S1 | **可**：`billing.enabled=false` 时页面只读，购买按钮隐藏 |
+| **S3** | 订单与支付 | `#6 POST /order`、`#7 /order/page`、`#8 /order/{no}`、`#9 /order/{no}/pay`、`#10 /order/{no}/cancel`、`#22 /pay-method/list`、`#23 /quote`；`pay` 加 `STRIPE` 枚举 + `StripePayClient` + `#36 POST /admin-api/pay/notify/stripe`（`PayNotifyController` Stripe 分支）；`trade_channel_event` 幂等；`pay_state` 的写入与回查（10.3.1，含 `TradeOrderApi.notifyPayProgress` 与 9.4 的事件订阅清单）；区域判定与税额落库（区域判定走 `PurchaseRegionGate`，续费/升级豁免） | AC-D1 ～ D7、AC-E1 ～ E6；AC-K2（写侧：下单拒绝 `1_060_000_003`）、AC-K3、AC-K7、AC-K9、AC-K11、AC-K12、AC-K16 | S2 | 可（开关控制） |
 | **S4** | 权益与积分 | `BillingLedgerService`（批次 / 流水 / 余额三件套）、`BillingGateService`（五维判定）、`member_quota_daily`（**含 `used` 的 UPSERT 写入点**，8.1.15(1)）、`insight_session.round_count`、三处前置判定（导出 / 分享 / 解读）、`#4 /balance`、`#5 /point/record/page`；**PC 端配套**：导出入口「可见但拦截 + 升级引导」、`purchaseReturn` 登录续跑载荷（BILL-013 / 014） | AC-B1 ～ B7、AC-C1 ～ C9、AC-A8 / A9、AC-E7 / E8、AC-I4（`ledger` 是唯一写入口）、AC-I7（`trade_gate_trace` 的留痕与归档） | S3 | 可（开关控制） |
 | **S5** | 订阅 | `trade_subscription` 全生命周期、周期推进与额度发放（含手动续费 `effective_time` 落点）、`#11 /subscription/current`、`#12 /auto-renew`、`#13 /renew`、`#14 /upgrade`（预检，含 `UpgradeService`）、`#15 /downgrade`、`#16 /management-entry`、`#37 /downgrade/cancel`、`#39 /wallet/record/page` | AC-F1 ～ F11；AC-K4、K5、K10、K13、K14、K15 | S4 | 可（开关控制） |
 | **S6** | 退款与申诉 | `#26 POST /refund`（运营）、`#20 POST /appeal`、`#21 /appeal/page`、`#31 /admin-api/trade/appeal/page`、`#38 POST /appeal/{id}/conclude`；`trade_refund`、`trade_appeal`、回滚链路（10.6，含 10.6.1 已消费公式与 10.6.3 升级单回滚） | AC-H1 ～ H5、AC-K8（回滚部分） | S3、S4 | 可（开关控制） |
@@ -4241,6 +4241,6 @@ docs-check OK: 72 Markdown files, 44 substantive docs, 378 unique requirement ID
 
 **判定「可以开始排期」的条件**：S1 的 DDL 评审通过、S2 的接口形状（9.2.3）评审通过、以及 16.1 的六条假设逐条有结论。三者缺一，排出来的期会在中途返工。
 
-**这三条当前的状态（2026-11-24 逐节核对）**：S1 的 17 张表 DDL 与 S2 的接口形状在本文内自洽（表 → 列 → 接口 → 验收无断链），两份文档的验收与接口覆盖完整（94/94 条 AC、39/39 个接口有切片归属）。**16.1 六条里 A5 已核实成立，A6 仍未定**（登记为 AMB-317）——A1～A4 都有结论。因此 **S1 ～ S9 全部可以立即开工**：A6 只影响「把 `RegionResolver` 的结果接进 `#1` / `#6`」这两行调用（tasks.md 的 4.4），判定逻辑与下单主链路都不依赖它。原先写的「S3 及以后要等 A6」把范围说大了——三种落地方式的差异只在「国别从哪来」，不在「命中后怎么判」。
+**这三条当前的状态（2026-11-27 复核）**：S1 的 17 张表 DDL 与 S2 的接口形状在本文内自洽（表 → 列 → 接口 → 验收无断链），两份文档的验收与接口覆盖完整（94/94 条 AC、39/39 个接口有切片归属）。**16.1 六条全部有结论**：A5 已核实成立（2026-11-24），A6 已落地（2026-11-27，AMB-317 关闭）。原先写的「S3 及以后要等 A6」把范围说大了——三种落地方式的差异只在「国别从哪来」，不在「命中后怎么判」；最终按「渠道什么时候给就什么时候用」实现，判定逻辑与下单主链路都没改。
 
 **还有一条自检，比上面三条更容易漏**：**每一张新表、每一个新增的枚举列都要能回答「谁写它、谁读它」**。`member_quota_daily.used` 曾是一张「只被读、没人写」的表——DDL 评审能过、接口形状评审能过、假设也有结论，但照着做出来的免费档额度永远不会耗尽。**`trade_order.pay_state` 犯过同一类错**：8.1.5 给了六个取值、10.3.1 给了映射表，但 `TradeOrderApi` 里只有 `notifyPaid`，没有写 `1/2/4/5` 的入口，且没有「我方订阅哪些渠道事件」的清单——照原稿实现，`pay_state` 永远停在 0。现在补了 `notifyPayProgress` 与事件清单（6.2.3、10.3.1）。拆任务时对 17 张表**逐张、逐列**过一遍这个问题，比评审文档更可靠：表级自检会放过列级缺陷。

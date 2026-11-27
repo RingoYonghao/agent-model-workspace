@@ -59,6 +59,9 @@ $env:ADMIN_TOKEN='<明文令牌>'; node scripts/fake-stripe/drive.mjs
 - Webhook 签名：`Stripe-Signature: t=<epoch>,v1=HMAC-SHA256(secret, "<t>.<原始 body>")`，300s 容差。
 - **只有 `customer_creation=always` 才建客户**：订阅首单靠它把卡存到客户上，
   下一次扣款才有卡可用（自动续费的前提）。
+- **支付账户所在国只在付款之后才有**：PI 的 `payment_method_details.card.country` 在
+  会话创建时不存在，付款成功后才出现——存根照此实现，所以 AC-K2 的首单只能靠 IP 判，
+  后续订单才用得上渠道给的发卡国。
 - **订阅条目要 Price ID**，不接行内金额：`POST /v1/prices` 按 `lookup_key` 建/复用，
   `POST /v1/subscriptions` 收 `customer` + `items[0][price]` + `trial_end`（首扣推到本周期结束）。
 - 关闭自动续费是 `cancel_at_period_end=true`（本周期照常），不是 `canceled_at`。
@@ -68,7 +71,7 @@ $env:ADMIN_TOKEN='<明文令牌>'; node scripts/fake-stripe/drive.mjs
 | 端点 | 作用 |
 |---|---|
 | `GET /_state` | 当前会话 / PaymentIntent / 退款 / 价格 / 渠道订阅列表 |
-| `POST /_pay {sessionId}` | 把会话标记为已支付、建 PaymentIntent，并投递 `payment_intent.succeeded` |
+| `POST /_pay {sessionId, cardCountry?}` | 把会话标记为已支付、建 PaymentIntent，并投递 `payment_intent.succeeded`；`cardCountry` 覆盖卡组织发卡国（默认 `FAKE_CARD_COUNTRY` 或 `US`），用来验 AC-K2 的辖区判定 |
 | `POST /_renew {subscriptionId}` | 模拟到期：渠道订阅推进一个周期并投递 `invoice.paid` |
 | `POST /_webhook {type, object}` | 手工投递任意事件（验签与线上一致） |
 | `POST /_reset` | 清空存根状态 |

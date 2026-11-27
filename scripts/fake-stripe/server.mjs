@@ -29,6 +29,12 @@ const WEBHOOK_SECRET = process.env.FAKE_STRIPE_WEBHOOK_SECRET ?? 'whsec_fake_loc
 const NOTIFY_URL =
   process.env.FAKE_STRIPE_NOTIFY_URL ?? 'http://127.0.0.1:38086/admin-api/pay/notify/stripe'
 const ORIGIN = process.env.FAKE_STRIPE_ORIGIN ?? `http://127.0.0.1:${PORT}`
+/**
+ * 卡组织发卡国（AC-K2 的判定依据，A6）。真实 Stripe 在 PaymentIntent 的
+ * `payment_method_details.card.country` 上给，只有付款后才存在；`/_pay` 可逐笔覆盖，
+ * 用来模拟「日本卡 / 美国卡」在同一轮里先后出现。
+ */
+const CARD_COUNTRY = (process.env.FAKE_CARD_COUNTRY ?? 'US').toUpperCase()
 
 /** 内存态；重启即清空，联调用足够 */
 const state = {
@@ -163,6 +169,11 @@ function settle(session) {
     // 关键：只带 payment_intent_data 下显式声明的那部分，Session 的 metadata 不复制
     metadata: session.pending_intent_metadata,
     customer: session.customer ?? null,
+    // AC-K2：渠道在付款后给出的支付账户所在国（发卡国）。只对卡支付有意义
+    payment_method_details: {
+      type: 'card',
+      card: { brand: 'visa', last4: '4242', country: session.card_country ?? CARD_COUNTRY },
+    },
     last_payment_error: null,
   }
   state.intents.set(intent.id, intent)
@@ -287,12 +298,14 @@ async function handle(req, res) {
     return
   }
   if (path === '/_pay' && req.method === 'POST') {
-    const { sessionId } = JSON.parse((await readBody(req)) || '{}')
+    const { sessionId, cardCountry } = JSON.parse((await readBody(req)) || '{}')
     const session = state.sessions.get(sessionId)
     if (!session) {
       notFound(res, 'session not found')
       return
     }
+    // AC-K2：卡组织发卡国只在付款后由渠道给出，`cardCountry` 让一轮联调能模拟不同辖区的卡
+    session.card_country = cardCountry ?? session.card_country ?? CARD_COUNTRY
     const intent = settle(session)
     const webhook = await sendEvent('payment_intent.succeeded', intent)
     json(res, 200, { paymentIntentId: intent.id, redirectUrl: session.success_url, webhook })
