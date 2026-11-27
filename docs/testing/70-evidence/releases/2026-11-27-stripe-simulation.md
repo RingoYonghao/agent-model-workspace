@@ -277,6 +277,15 @@ type text`（也写进 `scripts/fake-stripe/seed.sql`，重复执行不报错）
 - `ADMIN_TOKEN=… node scripts/fake-stripe/drive.mjs`（第四轮）→ **17 步全通过**
   （再加「升终身折算」与「运营全额退款 + 折算扣回」两步），关键字段见 2.3；
   数据库复核结果也见 2.3
+- **第五轮（19:40 后）：退款重放的渠道成功路径**（此前只验到「无渠道结果」与「已成功幂等」两支）：
+  先跑一笔真实的积分包订单 `T20261127000017`（存根结算，`pay_order.channel_order_no=cs_test_2d359db09205d51775`），
+  再在库里手工插一条 `trade_refund`（`status=1 处理中`，`source=3 运营`，金额 500）模拟 3.7 期间
+  卡住的记录，然后调 `POST /admin-api/trade/refund/{id}/retry`：
+  第一次 → `status=2 成功` + `re_test_fe6bcc6e5f2b3c8829`，存根收到 **1** 笔退款；
+  第二次 → 返回**同一个**结果，存根退款笔数仍是 **1**（没有重复退钱）；
+  库里 `trade_refund.status=2`、`pay_refund_id=re_test_fe6bcc6e5f2b3c8829`。
+  **人工造的那条退款行验完已删**——留着会变成「渠道退了钱、订单却还是已支付」的假状态；
+  订单 `T20261127000017` 保留为已支付样本
 - 网关签名投递（错误签名 401 / 正确签名 200）
 - 第二轮修复（3.7）只动了 DDL 与本机列类型；之后仅改了一条启动日志文案与 pay 侧
   `billing.stripe.api-base-url` 的默认值，没碰逻辑，因此沿用上一条全量结果
@@ -287,9 +296,10 @@ type text`（也写进 `scripts/fake-stripe/seed.sql`，重复执行不报错）
 - PC 门户、小程序界面未点（API 层验证）
 - `ReconcileJob` 的定时触发未等到 02:30（`/run` 端点第三轮已在真机点过，但只验到
   「渠道不可用」分支——无密钥实例上跑不出真实批次）
-- `RefundReplayJob` 的定时触发未等 10 分钟；`retryProcessing` 第三轮在真机点了两种形态
-  （处理中 + 无渠道结果、已成功幂等），**「渠道可用时真正重放成功」没验到**：库里那两笔
-  卡住的退款指向的是 3.7 期间没写成 `channel_order_no` 的支付单，重放只会回到「等渠道」
+- `RefundReplayJob` 的**定时触发**未等 10 分钟；`retryProcessing` 本身已在真机点过三种形态
+  ——处理中 + 无渠道结果（原样返回）、已成功（幂等返回）、**渠道可用时真正重放成功**
+  （第五轮，`re_test_fe6bcc6e5f2b3c8829`，二次重放不重复退钱）。是「定时器到点会不会调它」
+  这一层没等：逻辑由 `RefundReplayJobTest` 覆盖
 - **「升终身 → 退款」整链**第四轮已跑通（2.3）；仍未覆盖的是它的两个边角：
   ① 折算的钱**被花掉一半**再退款（只扣到 0、差额记损失）——这一支只有单测；
   ② 多次升级叠加后（月度 → 年度 → 终身）退款，`upgrade_from_period_end` 取的是最后一次升级前的值
@@ -312,6 +322,10 @@ type text`（也写进 `scripts/fake-stripe/seed.sql`，重复执行不报错）
   管理员令牌（`system_oauth2_access_token` id `9990000000000000001`）也已删
 - `trade_order` 两列 `upgrade_from_period_end` / `wallet_credit_amount`：**保留**（T78 第 4 步，
   见 `sql/postgresql/billing_20_order_lifetime_refund_20261127.sql`）
+- 第五轮为验重放造的 `trade_refund` 行（`status=1`，指向 `T20261127000017`）与管理员令牌
+  **已删**（复查为 0）——留着会出现「渠道退了钱、订单仍是已支付」的假一致；订单本身保留
+- 服务已恢复成「没有 Stripe 密钥」的本地常态（`pay` / `trade` 用不含 `STRIPE_*` 的环境重启），
+  存根进程已停
 - 第四轮的钱包（`pay_wallet` user 2 / type 11）**保留**：余额已归零，+2013 / −2013 两行流水
   是 `T20261127000016` 的账实记录；`trade_subscription` 的月度订阅**已软删**（`deleted=1`），
   恢复「无生效订阅」的起跑状态；第四次插入的管理员令牌同样已删
