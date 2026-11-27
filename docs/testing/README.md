@@ -143,3 +143,4 @@ pwsh -NoProfile -File scripts/quality/test-feature.ps1 -Module bazi -FastTestsOn
 - [2026-11-11 邮件/短信模板业务用途路由验证](70-evidence/releases/2026-11-11-template-usage-routing.md)
 - [2026-11-11 测试体系加固记录](70-evidence/releases/2026-11-11-test-framework-hardening.md)
 - [2026-11-13 会员密码管理验证记录](70-evidence/releases/2026-11-13-member-password-management.md)
+- [2026-11-27 无真实 Stripe 账号下的计费主链路联调](70-evidence/releases/2026-11-27-stripe-simulation.md)

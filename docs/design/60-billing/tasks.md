@@ -2,12 +2,14 @@
 
 > 文档状态：draft
 > 责任域：测试/发布/运维
-> 最后核对：2026-11-27（第二轮：Stripe 本地桩全链路 + T78 第 4 步）
+> 最后核对：2026-11-27
 > 关联需求：BILL-001 ～ BILL-030
 > 代码证据：`agent-cloud-mini/yudao-module-pay`、`agent-cloud-mini/yudao-module-member`、`agent-cloud-mini/yudao-module-miniapp`、`agent-hlw-web/apps/pc/src/modules`、`agent-sys-web/src/views`、`agent-model-workspace/scripts/services.conf`
 > 测试映射：`docs/testing/99-traceability/requirement-test-map.md` 第 2.1 节（按验收组收录）；本文每个任务自带「完成标准」，15.2 的用例组随片落地时同步创建
 
 **本文只拆任务，不写实现。** 表结构、接口形状、状态机、错误码在 [design.md](design.md)；业务口径与验收在 [requirements.md](requirements.md)；已确认的产品结论在 [decisions.md](decisions.md)。任务行里的「完成标准」是**可执行命令或可观察结果**，不是「开发完成」。
+
+**2026-11-27 第二轮核对**：124 个任务全部带结论。本轮改写三处已被后续工作推翻的旧结论——T07b 的订阅写方法（不再是空壳）、T71 的渠道侧自动续费开关（已接上）、T118 的支付成功链路（已由本地桩跑通）；另把 S6 的 10.6.3 第 4 步（升终身退款的钱包扣回）做进 T78。仍未完成的只有 A6 / AMB-317 触发的区域判定接线（见 4.4，是产品决定不是代码缺口）与真实 Stripe 沙箱验证。
 
 ---
 
